@@ -1,0 +1,32 @@
+{
+  "name": "m0-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "bench": "tsx bench/run.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@turf/buffer": "^7.5.1",
+    "@turf/helpers": "^7.5.1",
+    "@turf/length": "^7.5.1",
+    "@turf/line-slice-along": "^7.5.1",
+    "@turf/union": "^7.5.1",
+    "@types/express": "^5.0.6",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "oxlint": "^1.97.0",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

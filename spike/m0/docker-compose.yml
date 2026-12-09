@@ -1,0 +1,30 @@
+# M0 spike database. Image is built on the local postgres:17 and tagged
+# taxi-m0-db:dev; it never replaces postgres:17. Own volume, host port 5433.
+name: taxi-m0
+
+services:
+  db:
+    build: ./db
+    image: taxi-m0-db:dev
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taxi_m0}
+      POSTGRES_USER: ${POSTGRES_USER:-taxi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    # Whole roads table fits in cache; JIT off because its compile time dominates
+    # one-off routing queries (measured in M0, see FINDINGS.md).
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1GB", "-c", "work_mem=32MB", "-c", "jit=off"]
+    ports:
+      - "5433:5432"
+    shm_size: 256mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./data:/data
+      - ./db/scripts:/scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

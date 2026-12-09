@@ -1,0 +1,15 @@
+{
+  "name": "taxi-m0-spike",
+  "private": true,
+  "description": "Throwaway M0 spike: paint-to-path (spec §15). Not product code.",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "bench": "pnpm -C server bench",
+    "db:up": "docker compose up -d --wait db",
+    "db:import": "bash db/guarded-import.sh"
+  }
+}

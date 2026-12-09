@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Routable roads for the M0 spike (spec §7.3.5): car-accessible OSM highway
+  types, including service. Footways, paths, cycleways, steps, pedestrian,
+  track and busway (BRT-only lanes) are deliberately absent, so
+  osm2pgrouting never imports them.
+-->
+<configuration>
+  <tag_name name="highway" id="1">
+    <tag_value name="motorway"       id="101" priority="1.0" maxspeed="120" />
+    <tag_value name="motorway_link"  id="102" priority="1.0" maxspeed="80" />
+    <tag_value name="trunk"          id="104" priority="1.0" maxspeed="100" />
+    <tag_value name="trunk_link"     id="105" priority="1.0" maxspeed="60" />
+    <tag_value name="primary"        id="106" priority="1.0" maxspeed="80" />
+    <tag_value name="primary_link"   id="107" priority="1.0" maxspeed="60" />
+    <tag_value name="secondary"      id="108" priority="1.0" maxspeed="60" />
+    <tag_value name="secondary_link" id="109" priority="1.0" maxspeed="60" />
+    <tag_value name="tertiary"       id="110" priority="1.0" maxspeed="60" />
+    <tag_value name="tertiary_link"  id="111" priority="1.0" maxspeed="60" />
+    <tag_value name="unclassified"   id="112" priority="1.0" maxspeed="60" />
+    <tag_value name="residential"    id="113" priority="1.0" maxspeed="60" />
+    <tag_value name="living_street"  id="114" priority="1.0" maxspeed="20" />
+    <tag_value name="service"        id="115" priority="1.0" maxspeed="20" />
+    <tag_value name="road"           id="116" priority="1.0" maxspeed="40" />
+  </tag_name>
+</configuration>

@@ -1,0 +1,141 @@
+{
+  "runAt": "2026-12-09T20:58:47.901Z",
+  "runs": 10,
+  "results": [],
+  "dots": [
+    {
+      "file": "r1-dots.2026-12-09T20-41-02.dots.json",
+      "routeId": "r1",
+      "status": "ok",
+      "match": {
+        "resultInRef": 1,
+        "refInResult": 1
+      },
+      "pass": true,
+      "times": [
+        286.25890000000004,
+        61.075799999999845,
+        66.54230000000007,
+        73.99540000000025,
+        70.24279999999999,
+        68.57970000000023,
+        82.46289999999999,
+        79.17250000000013,
+        79.9127999999996,
+        56.02009999999973
+      ],
+      "effort": {
+        "elapsedMs": 91370.5,
+        "inputs": 13,
+        "undos": 0,
+        "edits": 0
+      },
+      "legs": 14,
+      "detourLegs": 0
+    },
+    {
+      "file": "r2-dots.2026-12-09T20-44-36.dots.json",
+      "routeId": "r2",
+      "status": "ok",
+      "match": {
+        "resultInRef": 1,
+        "refInResult": 1
+      },
+      "pass": true,
+      "times": [
+        238.38239999999996,
+        89.17259999999987,
+        90.36999999999989,
+        127.18809999999985,
+        141.40830000000005,
+        148.51739999999972,
+        119.92579999999998,
+        114.07499999999982,
+        86.72739999999976,
+        105.26149999999961
+      ],
+      "effort": {
+        "elapsedMs": 126011.80000007153,
+        "inputs": 24,
+        "undos": 0,
+        "edits": 0
+      },
+      "legs": 25,
+      "detourLegs": 0
+    },
+    {
+      "file": "r3-dots.2026-12-09T20-49-10.dots.json",
+      "routeId": "r3",
+      "status": "ok",
+      "match": {
+        "resultInRef": 1,
+        "refInResult": 1
+      },
+      "pass": true,
+      "times": [
+        140.06219999999985,
+        108.26119999999992,
+        67.28880000000026,
+        61.233799999999974,
+        59.33440000000064,
+        67.21139999999923,
+        67.29690000000028,
+        56.07179999999971,
+        60.11459999999988,
+        61.398699999999735
+      ],
+      "effort": {
+        "elapsedMs": 209609.19999992847,
+        "inputs": 20,
+        "undos": 0,
+        "edits": 0
+      },
+      "legs": 21,
+      "detourLegs": 1
+    }
+  ],
+  "comparison": [
+    {
+      "routeId": "r1",
+      "brush": {
+        "passed": 0,
+        "total": 0,
+        "effort": "effort -"
+      },
+      "dots": {
+        "passed": 1,
+        "total": 1,
+        "p95": 286.25890000000004,
+        "effort": "91 s, 13.0 inputs, 0.0 fixes"
+      }
+    },
+    {
+      "routeId": "r2",
+      "brush": {
+        "passed": 0,
+        "total": 0,
+        "effort": "effort -"
+      },
+      "dots": {
+        "passed": 1,
+        "total": 1,
+        "p95": 238.38239999999996,
+        "effort": "126 s, 24.0 inputs, 0.0 fixes"
+      }
+    },
+    {
+      "routeId": "r3",
+      "brush": {
+        "passed": 0,
+        "total": 0,
+        "effort": "effort -"
+      },
+      "dots": {
+        "passed": 1,
+        "total": 1,
+        "p95": 140.06219999999985,
+        "effort": "210 s, 20.0 inputs, 0.0 fixes"
+      }
+    }
+  ]
+}

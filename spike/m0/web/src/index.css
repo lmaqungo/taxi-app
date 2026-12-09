@@ -1,0 +1,76 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #111;
+  background: #fff;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+/* MapLibre's own CSS (loaded later) sets .maplibregl-map { position: relative },
+   which collapsed this container to 0 px tall; out-specify it. */
+.map, .map.maplibregl-map { position: absolute; inset: 0; }
+
+.panel {
+  position: absolute; top: 12px; right: 12px; width: 300px; max-height: calc(100% - 140px); overflow: auto;
+  background: #fff; border: 2px solid #111; box-shadow: 4px 4px 0 #111; padding: 10px 12px; font-size: 13px;
+}
+.panel h1 { font-size: 15px; margin: 0 0 8px; }
+.panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; }
+.panel input[type='number'] { width: 80px; }
+.panel fieldset { border: 1px solid #999; margin: 8px 0; padding: 4px 8px; }
+.row { display: flex; gap: 6px; margin-top: 6px; }
+.row > * { flex: 1; }
+.file { justify-content: center !important; border: 1px solid #111; padding: 2px 6px; cursor: pointer; }
+.file input { display: none; }
+
+.result { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0; }
+.result dt { color: #555; }
+.result dd { margin: 0; font-variant-numeric: tabular-nums; }
+.status { font-weight: 700; text-transform: uppercase; }
+.status.ok { color: #007A4D; }
+.status.gap, .status.no_path, .status.too_long { color: #d62828; }
+.error { color: #d62828; white-space: pre-wrap; word-break: break-word; }
+
+.toolbar {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 36px; max-width: calc(100% - 32px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  background: #fff; border: 2px solid #111; box-shadow: 4px 4px 0 #111; padding: 8px;
+}
+button { font: inherit; padding: 6px 10px; border: 2px solid #111; background: #fff; cursor: pointer; min-height: 36px; }
+button[aria-pressed='true'] { background: #FFB612; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #002395; outline-offset: 2px; }
+.width { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.hint { font-size: 12px; color: #555; }
+
+.pin {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid #111; color: #fff;
+  font-weight: 700; display: grid; place-items: center; cursor: grab;
+}
+.missing-key { padding: 24px; font-size: 16px; }
+
+/* Live brush stroke (drawn on a 2D canvas, opaque colour; translucency comes from here). */
+.map.panning, .map.panning .maplibregl-canvas, .map.panning .dot { cursor: grabbing !important; }
+.ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.45; }
+
+.legend { list-style: none; margin: 8px 0; padding: 0; font-size: 12px; }
+.legend li { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.sw { flex: none; width: 28px; height: 8px; border-radius: 4px; }
+.sw.brush { background: #FFB612; opacity: 0.3; height: 14px; border-radius: 7px; }
+.sw.covered { background: #FFB612; box-shadow: 0 0 0 1.5px #111; }
+.sw.path { background: #002395; box-shadow: 0 0 0 1.5px #000; }
+.sw.gap { background: repeating-linear-gradient(90deg, #d62828 0 7px, #fff 7px 12px); box-shadow: 0 0 0 1.5px #ccc; }
+.result .explain { grid-column: 1 / -1; color: #d62828; font-size: 12px; }
+
+/* Dots mode */
+.dot {
+  width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #002395; color: #002395;
+  font: 700 11px/1 system-ui, sans-serif; display: grid; place-items: center; cursor: grab;
+}
+.sw.dotsw { width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #002395; }
+.sw.detour { background: #F28C28; box-shadow: 0 0 0 1.5px #000; }
+.sw.failed { background: repeating-linear-gradient(90deg, #d62828 0 7px, transparent 7px 12px); }
+.result .explain.detour { color: #a85a00; }
+.status.empty { color: #555; }
+.mode { display: inline-flex; }
+.mode button { min-width: 64px; }
+.mode button + button { border-left: none; }
