@@ -9,6 +9,7 @@ Crowdsourced map of South African minibus taxi routes. The full spec is in `docs
 - Use official scaffolding CLIs rather than hand-writing project boilerplate.
 - Don't change `docs/spec.md` silently. If a decision needs to change, propose the edit and wait. Thresholds marked [S] may be tuned, but record the new value in the spec.
 - Ask before adding a dependency that isn't listed in spec §12.
+- **M0 spike carry-over:** `spike/m0` is a throwaway prototype that validated the route input (dots) and the road database. When planning any milestone, also read `spike/m0/FINDINGS.md`, especially "Carry-over to the real app". Port every row listed for that milestone: read the spike code and its tests, then rewrite them to fit this structure. Don't reinvent what the spike already solved, and never import from `spike/`. If a plan departs from the spike, say why.
 
 ## Stack
 pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/api` (Express, TS, REST) · `packages/shared` (zod schemas and types) · Postgres + PostGIS + pgRouting + pg_trgm · Prisma · Better Auth (email + password only for now).
