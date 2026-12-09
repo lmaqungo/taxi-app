@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+Crowdsourced map of South African minibus taxi routes. The full spec is in `docs/spec.md` and it is the source of truth. Read it before you plan any milestone.
+
+## Working rules
+- Work **one milestone at a time** (spec §15). Use plan mode for each milestone and wait for approval before editing.
+- A milestone is done only when its "done when" criteria are met **and** typecheck, lint and tests pass.
+- Before scaffolding or starting a milestone, **list every account, credential or API key I need to create**, then stop.
+- Use official scaffolding CLIs rather than hand-writing project boilerplate.
+- Don't change `docs/spec.md` silently. If a decision needs to change, propose the edit and wait. Thresholds marked [S] may be tuned, but record the new value in the spec.
+- Ask before adding a dependency that isn't listed in spec §12.
+
+## Stack
+pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/api` (Express, TS, REST) · `packages/shared` (zod schemas and types) · Postgres + PostGIS + pgRouting + pg_trgm · Prisma · Better Auth (email + password only for now).
+
+## Commands
+<!-- Fill in after M1: install, dev, test, lint, typecheck, db migrate, db seed, road import. -->
+
+## Geo rules
+- SRID 4326 everywhere. Coordinates are **[lng, lat]**.
+- Geometry columns are Prisma `Unsupported(...)` with GiST indexes. **All spatial SQL lives in the api `geo` module**. No raw spatial SQL anywhere else.
+- Use `geography` casts or metre-based functions for distances and lengths. Never compare raw degree values.
+- Road network tables come from `osm2pgrouting` and are read-only to the application.
+- The **server** computes submission geometry. Never trust geometry sent by the client.
+
+## Invariants (spec §5)
+- Routes are one-directional. Origin rank ≠ destination rank. One Route per (origin, destination) pair.
+- One vote per user per submission. No voting on your own submission.
+- Operating times are optional and **not clamped**. `end < start` means the route runs overnight.
+- Fares are integer cents ZAR, 0 < fare ≤ 50000, and always stored with `fareReportedAt`.
+- Soft-deleted content is excluded from the map, scores and status.
+
+## Conventions
+- Validate every API input with the zod schemas from `packages/shared`.
+- No user location is ever stored.
+- Keep the OSM attribution visible on the map.
