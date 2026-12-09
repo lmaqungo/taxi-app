@@ -24,7 +24,8 @@ pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/
 - The **server** computes submission geometry. Never trust geometry sent by the client.
 
 ## Invariants (spec §5)
-- Routes are one-directional. Origin rank ≠ destination rank. One Route per (origin, destination) pair.
+- Routes are one-directional. Endpoints are a rank or a roadside point (ranks optional); origin and destination differ. Routes are **not** unique by endpoints.
+- A Route has exactly one current submission; route updates are pending submissions decided by a timed review round, and replaced versions go to a read-only version history.
 - One vote per user per submission. No voting on your own submission.
 - Operating times are optional and **not clamped**. `end < start` means the route runs overnight.
 - Fares are integer cents ZAR, 0 < fare ≤ 50000, and always stored with `fareReportedAt`.
