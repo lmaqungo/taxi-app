@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+.env
+.env.local
+# OSM extracts and import work files; only the small CI fixture is tracked.
+data/*
+!data/fixtures/
+# Prisma client is generated on install.
+apps/api/src/generated/

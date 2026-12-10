@@ -1,0 +1,34 @@
+{
+  "name": "taxi-app",
+  "private": true,
+  "description": "Crowdsourced map of South African minibus taxi routes",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/ensure-env.mjs && pnpm db:up && pnpm db:migrate && pnpm --parallel --filter @taxi/api --filter @taxi/web dev",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose stop",
+    "db:migrate": "pnpm --filter @taxi/api db:migrate",
+    "roads:import": "bash scripts/import-roads.sh",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.28.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.28.0"
+}

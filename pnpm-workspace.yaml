@@ -1,0 +1,8 @@
+# spike/m0 is a separate, throwaway workspace and is deliberately not listed here.
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  esbuild: false
