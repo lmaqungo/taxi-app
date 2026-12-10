@@ -3,7 +3,7 @@
 A crowdsourced map of South African minibus taxi routes. The spec is [docs/spec.md](docs/spec.md).
 
 ## Layout
-- `apps/web`: React + TypeScript + Vite
+- `apps/web`: React + TypeScript + Vite, Tailwind CSS, MapLibre GL JS, TanStack Query
 - `apps/api`: Express + TypeScript, Prisma, and the `geo` module (all spatial SQL)
 - `packages/shared`: zod schemas and types used by both
 - `db/`: database image (Postgres 17 + PostGIS + pgRouting + pg_trgm) and the road import
@@ -23,12 +23,15 @@ You need Node 24, pnpm and Docker Desktop. On Windows, run the commands from Pow
    pnpm roads:import
    ```
    Settings: `BBOX=minLng,minLat,maxLng,maxLat` (or `none`), `PBF=data/<file>.osm.pbf`, `RECLIP=1`.
+4. Add a MapTiler key for the base map: copy `apps/web/.env.example` to `apps/web/.env.local` (git-ignored) and set `VITE_MAPTILER_KEY`. Restrict the key to `http://localhost:5173` in the MapTiler dashboard.
 
 ## Run
 ```powershell
 pnpm dev
 ```
-This creates `.env` from `.env.example` if needed, starts the database (port 5434), applies migrations, and runs the api (port 3000) and the web app (http://localhost:5173).
+This creates `.env` from `.env.example` if needed, starts the database (port 5434), applies migrations, loads the seed data, and runs the api (port 3000) and the web app (http://localhost:5173).
+
+`pnpm db:seed` loads the seed data on its own: the three real routes recorded in M0 (north-west Johannesburg) and their ranks. It is safe to run again.
 
 ## Checks
 ```powershell
@@ -38,6 +41,11 @@ pnpm test
 pnpm build
 ```
 The api tests need the database up, migrated and imported.
+
+Viewport fetch latency (not run on CI) adds 100 synthetic routes, times 200 requests, and removes them again:
+```powershell
+pnpm --filter @taxi/api bench:viewport
+```
 
 ## Data
 Road data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). `data/fixtures/jhb-cbd.osm.pbf` is a small extract of it (Johannesburg CBD roads) used by CI.

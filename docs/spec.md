@@ -233,6 +233,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 - **Neobrutalism:** thick black borders, hard offset shadows, flat fills, bold type, chunky controls with large tap targets.
 - **Brand palette (chrome):** at most 4 colours from the South African flag [S: black, white, green #007A4D, gold #FFB612].
 - **Map data colours sit outside the brand palette [S]:** one route colour (flag blue #002395), with status shown by line style: confirmed = solid and thick, contested = dashed, new = thin and translucent. The selected route is drawn in gold, on top.
+- Styling uses Tailwind CSS utilities; the brand palette is defined once as Tailwind theme tokens.
 - UI visuals are generated with AI tooling. This spec controls behaviour and layout rules, not pixel-level design.
 
 ---
@@ -240,7 +241,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 ## 12. Stack
 
 - **Monorepo** (pnpm workspaces) [S]:
-  - `apps/web`: React + TypeScript + Vite, MapLibre GL JS, Turf.js, TanStack Query [S]
+  - `apps/web`: React + TypeScript + Vite, Tailwind CSS, MapLibre GL JS, Turf.js, TanStack Query [S]
   - `apps/api`: Express + TypeScript, REST
   - `packages/shared`: zod schemas and the types shared by web and api [S]
 - **Database:** PostgreSQL with **PostGIS**, **pgRouting**, `pg_trgm`.

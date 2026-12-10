@@ -13,15 +13,17 @@ Crowdsourced map of South African minibus taxi routes. The full spec is in `docs
 - **M0 spike carry-over:** `spike/m0` is a throwaway prototype that validated the route input (dots) and the road database. When planning any milestone, also read `spike/m0/FINDINGS.md`, especially "Carry-over to the real app". Port every row listed for that milestone: read the spike code and its tests, then rewrite them to fit this structure. Don't reinvent what the spike already solved, and never import from `spike/`. If a plan departs from the spike, say why.
 
 ## Stack
-pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/api` (Express, TS, REST) · `packages/shared` (zod schemas and types) · Postgres + PostGIS + pgRouting + pg_trgm · Prisma · Better Auth (email + password only for now).
+pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf.js, TanStack Query) · `apps/api` (Express, TS, REST) · `packages/shared` (zod schemas and types) · Postgres + PostGIS + pgRouting + pg_trgm · Prisma · Better Auth (email + password only for now).
 
 ## Commands
 - `pnpm install`
-- `pnpm dev`: start the database (port 5434), apply migrations, run api (3000) and web (5173)
+- `pnpm dev`: start the database (port 5434), apply migrations, seed, run api (3000) and web (5173)
 - `pnpm roads:import`: import OSM roads into the `roads` schema (`BBOX`, `PBF`, `RECLIP` settings; Johannesburg by default)
 - `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`. The api tests need the database up, migrated and imported.
 - `pnpm db:migrate`: apply migrations. New migration: `pnpm --filter @taxi/api exec prisma migrate dev --create-only --name <name>`, add any CHECKs by hand, then `prisma migrate dev`.
-- Seed data: arrives in M2.
+- `pnpm db:seed`: load the seed data (`apps/api/prisma/seed/routes.json`: the M0 routes r1–r3 and their ranks). Idempotent.
+- `pnpm --filter @taxi/api bench:viewport`: viewport fetch latency with 100 synthetic routes (not on CI).
+- The web app needs `VITE_MAPTILER_KEY` in `apps/web/.env.local` (git-ignored; see `apps/web/.env.example`).
 - TypeScript stays on ~6.0 until typescript-eslint supports TS 7.
 
 ## Geo rules
@@ -43,3 +45,4 @@ pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/
 - Validate every API input with the zod schemas from `packages/shared`.
 - No user location is ever stored.
 - Keep the OSM attribution visible on the map.
+- Style all UI with Tailwind utility classes. `apps/web/src/index.css` holds only the Tailwind entry, `@theme` tokens and third-party CSS layer imports. No other CSS files or inline style objects, except values MapLibre needs as paint properties (`apps/web/src/theme.ts`, kept in step with `@theme`).
