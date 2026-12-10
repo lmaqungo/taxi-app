@@ -278,7 +278,7 @@ Work through these in order. Each one ends in something that can be demonstrated
 
 - [x] M0 — Spike: route input → path (2026-12-09)
 - [x] M1 — Scaffold (2026-12-10)
-- [ ] M2 — Public map
+- [x] M2 — Public map (2026-12-10)
 - [ ] M3 — Detail drawer + search/filter
 - [ ] M4 — Accounts
 - [ ] M5 — Ranks
@@ -300,6 +300,7 @@ Monorepo, Express API, React app, Docker Compose database with PostGIS/pgRouting
 **M2 — Public map**
 Viewport route fetch, rendering in the Uber style (each Route's current submission), rank markers, zoom thresholds, seed data.
 *Done when:* seeded routes render and refetch on pan/zoom within the latency target.
+*Outcome (2026-12-10):* met. `pnpm db:seed` loads the 3 real M0 routes and 4 ranks; the map draws routes from z11 and ranks from z13, and refetches only when the view leaves the padded box it last loaded. Viewport fetch with 100 synthetic routes added (`bench:viewport`, 200 requests, z11–z15): p95 44 ms (z11: 58 ms) against the 500 ms target, so no geometry simplification is needed. Tailwind CSS was added to the stack (§11, §12).
 
 **M3 — Detail drawer + search/filter**
 Drawer from §6, search from §8, all filters.
