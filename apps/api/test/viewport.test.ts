@@ -117,7 +117,7 @@ describe.each(['/api/routes', '/api/ranks'])('GET %s', (path) => {
   it('returns a FeatureCollection that is never cached', async () => {
     const res = await request(app).get(path).query({ bbox: BOX.join(',') }).expect(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.body.type).toBe('FeatureCollection');
+    expect((res.body as { type: string }).type).toBe('FeatureCollection');
   });
 
   it.each([
@@ -127,6 +127,6 @@ describe.each(['/api/routes', '/api/ranks'])('GET %s', (path) => {
     ['too large', { bbox: '20,-34,25,-29' }],
   ])('rejects a %s bbox with 400', async (_label, query) => {
     const res = await request(app).get(path).query(query).expect(400);
-    expect(res.body.error).toBe('invalid input');
+    expect((res.body as { error: string }).error).toBe('invalid input');
   });
 });

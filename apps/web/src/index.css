@@ -1,25 +1,18 @@
-/* Placeholder styles; the neobrutalist design pass is M9. */
-:root {
-  font-family: system-ui, sans-serif;
-  color: #000;
-  background: #fff;
-}
+/*
+ * The only stylesheet: the Tailwind entry. Style everything else with utility classes.
+ * MapLibre's CSS sits in a lower layer than Tailwind's utilities, so utilities such as
+ * `absolute inset-0` win over `.maplibregl-map { position: relative }` (which otherwise
+ * collapses the map to 0 px tall).
+ */
+@layer theme, base, maplibre, components, utilities;
+@import 'maplibre-gl/dist/maplibre-gl.css' layer(maplibre);
+@import 'tailwindcss';
 
-body {
-  margin: 0;
-}
-
-main {
-  max-width: 40rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
-
-dt {
-  font-weight: 700;
-  margin-top: 0.75rem;
-}
-
-dd {
-  margin: 0;
+/* Brand palette (spec §11): flag colours for the chrome, flag blue for route lines. Keep in step with src/theme.ts. */
+@theme {
+  --color-flag-black: #000000;
+  --color-flag-white: #ffffff;
+  --color-flag-green: #007a4d;
+  --color-flag-gold: #ffb612;
+  --color-route-blue: #002395;
 }

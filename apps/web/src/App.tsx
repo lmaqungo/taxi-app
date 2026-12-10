@@ -1,44 +1,24 @@
-import { useEffect, useState } from 'react';
-import type { HealthResponse } from '@taxi/shared';
-import { fetchHealth } from './api.ts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MapView } from './map/MapView.tsx';
 
-type State = { kind: 'loading' } | { kind: 'ok'; health: HealthResponse } | { kind: 'error'; message: string };
+const queryClient = new QueryClient();
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY;
 
-/** M1 shell: proves web → api → database are wired up. The map arrives in M2. */
 export default function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
-
-  useEffect(() => {
-    const abort = new AbortController();
-    fetchHealth(fetch, abort.signal)
-      .then((health) => setState({ kind: 'ok', health }))
-      .catch((err: unknown) => {
-        if (!abort.signal.aborted) setState({ kind: 'error', message: String(err) });
-      });
-    return () => abort.abort();
-  }, []);
-
+  if (!MAPTILER_KEY) {
+    return (
+      <main className="mx-auto max-w-xl p-6 text-flag-black">
+        <h1 className="text-xl font-bold">Map key missing</h1>
+        <p className="mt-2">
+          Copy <code>apps/web/.env.example</code> to <code>apps/web/.env.local</code>, set{' '}
+          <code>VITE_MAPTILER_KEY</code>, and restart <code>pnpm dev</code>.
+        </p>
+      </main>
+    );
+  }
   return (
-    <main>
-      <h1>Taxi Route Map</h1>
-      {state.kind === 'loading' && <p>Checking the api…</p>}
-      {state.kind === 'error' && <p role="alert">{state.message}</p>}
-      {state.kind === 'ok' && (
-        <dl>
-          <dt>API</dt>
-          <dd>{state.health.status}</dd>
-          <dt>PostGIS / pgRouting</dt>
-          <dd>
-            {state.health.db.postgis} / {state.health.db.pgrouting}
-          </dd>
-          <dt>Road network</dt>
-          <dd>
-            {state.health.db.roads
-              ? `${state.health.db.roads.edges.toLocaleString()} edges, ${state.health.db.roads.vertices.toLocaleString()} vertices`
-              : 'not imported yet: run pnpm roads:import'}
-          </dd>
-        </dl>
-      )}
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <MapView apiKey={MAPTILER_KEY} />
+    </QueryClientProvider>
   );
 }
