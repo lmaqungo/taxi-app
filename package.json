@@ -4,10 +4,11 @@
   "description": "Crowdsourced map of South African minibus taxi routes",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/ensure-env.mjs && pnpm db:up && pnpm db:migrate && pnpm --parallel --filter @taxi/api --filter @taxi/web dev",
+    "dev": "node scripts/ensure-env.mjs && pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm --parallel --filter @taxi/api --filter @taxi/web dev",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose stop",
     "db:migrate": "pnpm --filter @taxi/api db:migrate",
+    "db:seed": "pnpm --filter @taxi/api db:seed",
     "roads:import": "bash scripts/import-roads.sh",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

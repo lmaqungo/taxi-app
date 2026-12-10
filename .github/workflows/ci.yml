@@ -33,6 +33,9 @@ jobs:
       - name: Migrate
         run: pnpm db:migrate
 
+      - name: Seed
+        run: pnpm db:seed
+
       - name: Import roads (small CBD fixture)
         run: pnpm roads:import
         env:
