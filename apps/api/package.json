@@ -9,6 +9,7 @@
     "build": "prisma generate",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "vitest run",
+    "bench:viewport": "tsx bench/viewport.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate"
