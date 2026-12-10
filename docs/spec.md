@@ -273,6 +273,19 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 
 Work through these in order. Each one ends in something that can be demonstrated. Don't start a milestone until the previous one meets its "done when" criteria.
 
+**Progress.** Tick a milestone here, with its date, once it meets its "done when" criteria (typecheck, lint and tests passing included), and add an *Outcome* line under it below.
+
+- [x] M0 — Spike: route input → path (2026-12-09)
+- [x] M1 — Scaffold (2026-12-10)
+- [ ] M2 — Public map
+- [ ] M3 — Detail drawer + search/filter
+- [ ] M4 — Accounts
+- [ ] M5 — Ranks
+- [ ] M6 — Drawing + submission
+- [ ] M7 — Voting, status and route updates
+- [ ] M8 — Moderation
+- [ ] M9 — Design pass
+
 **M0 — Spike: route input → path**
 A throwaway page with MapLibre and pgRouting over one metro's OSM extract, comparing two inputs: brush painting (covered segments, cost-weighted path) and connect-the-dots.
 *Done when:* entering a real, known taxi route with a quick but honest first attempt produces the correct street path in under about 1 s, on at least 3 test routes. The chosen input and its thresholds are written into §7.
@@ -281,6 +294,7 @@ A throwaway page with MapLibre and pgRouting over one metro's OSM extract, compa
 **M1 — Scaffold**
 Monorepo, Express API, React app, Docker Compose database with PostGIS/pgRouting/pg_trgm, Prisma schema for §4, road import script, lint/typecheck/test scripts, CI.
 *Done when:* one command starts everything locally, CI is green, and the road import runs from a single script.
+*Outcome (2026-12-10):* met. `pnpm dev` starts the database, api and web; `pnpm roads:import` imports the Johannesburg roads in about 4 minutes, with counts matching M0; CI is green on `main`. The road tables live in a separate `roads` schema so Prisma Migrate never touches them.
 
 **M2 — Public map**
 Viewport route fetch, rendering in the Uber style (each Route's current submission), rank markers, zoom thresholds, seed data.

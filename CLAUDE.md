@@ -15,13 +15,19 @@ Crowdsourced map of South African minibus taxi routes. The full spec is in `docs
 pnpm monorepo · `apps/web` (React, TS, Vite, MapLibre GL JS, Turf.js) · `apps/api` (Express, TS, REST) · `packages/shared` (zod schemas and types) · Postgres + PostGIS + pgRouting + pg_trgm · Prisma · Better Auth (email + password only for now).
 
 ## Commands
-<!-- Fill in after M1: install, dev, test, lint, typecheck, db migrate, db seed, road import. -->
+- `pnpm install`
+- `pnpm dev`: start the database (port 5434), apply migrations, run api (3000) and web (5173)
+- `pnpm roads:import`: import OSM roads into the `roads` schema (`BBOX`, `PBF`, `RECLIP` settings; Johannesburg by default)
+- `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`. The api tests need the database up, migrated and imported.
+- `pnpm db:migrate`: apply migrations. New migration: `pnpm --filter @taxi/api exec prisma migrate dev --create-only --name <name>`, add any CHECKs by hand, then `prisma migrate dev`.
+- Seed data: arrives in M2.
+- TypeScript stays on ~6.0 until typescript-eslint supports TS 7.
 
 ## Geo rules
 - SRID 4326 everywhere. Coordinates are **[lng, lat]**.
 - Geometry columns are Prisma `Unsupported(...)` with GiST indexes. **All spatial SQL lives in the api `geo` module**. No raw spatial SQL anywhere else.
 - Use `geography` casts or metre-based functions for distances and lengths. Never compare raw degree values.
-- Road network tables come from `osm2pgrouting` and are read-only to the application.
+- Road network tables come from `osm2pgrouting`, live in the `roads` schema (outside Prisma), and are read-only to the application.
 - The **server** computes submission geometry. Never trust geometry sent by the client.
 
 ## Invariants (spec §5)
