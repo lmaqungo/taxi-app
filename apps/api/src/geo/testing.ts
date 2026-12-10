@@ -8,13 +8,13 @@ const POINT = (lng: string, lat: string) => `ST_SetSRID(ST_MakePoint(${lng}, ${l
 
 export async function insertTestRank(
   db: Queryable,
-  rank: { name: string; location: LngLat; createdById: string },
+  rank: { name: string; location: LngLat; createdById: string; deletedAt?: Date | null },
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO rank (id, name, location, created_by_id)
-     VALUES (gen_random_uuid(), $1, ${POINT('$2', '$3')}, $4)
+    `INSERT INTO rank (id, name, location, created_by_id, deleted_at)
+     VALUES (gen_random_uuid(), $1, ${POINT('$2', '$3')}, $4, $5)
      RETURNING id`,
-    [rank.name, rank.location[0], rank.location[1], rank.createdById],
+    [rank.name, rank.location[0], rank.location[1], rank.createdById, rank.deletedAt ?? null],
   );
   return rows[0]!.id;
 }
@@ -35,6 +35,7 @@ export interface TestSubmission {
   fareCents?: number | null;
   fareReportedAt?: Date | null;
   replacedAt?: Date | null;
+  deletedAt?: Date | null;
 }
 
 /** A straight two-point path from origin to destination, with no dots. */
@@ -43,11 +44,11 @@ export async function insertTestSubmission(db: Queryable, s: TestSubmission): Pr
   const destination = s.destination ?? [28.0567, -26.1929];
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO submission (id, route_id, author_id, state, origin, destination, geometry, dots,
-                             origin_rank_id, destination_rank_id, fare_cents, fare_reported_at, replaced_at)
+                             origin_rank_id, destination_rank_id, fare_cents, fare_reported_at, replaced_at, deleted_at)
      VALUES (gen_random_uuid(), $1, $2, $3::submission_state, ${POINT('$4', '$5')}, ${POINT('$6', '$7')},
              ST_MakeLine(${POINT('$4', '$5')}, ${POINT('$6', '$7')}),
              ST_SetSRID('MULTIPOINT EMPTY'::geometry, 4326),
-             $8, $9, $10, $11, $12)
+             $8, $9, $10, $11, $12, $13)
      RETURNING id`,
     [
       s.routeId,
@@ -62,6 +63,7 @@ export async function insertTestSubmission(db: Queryable, s: TestSubmission): Pr
       s.fareCents ?? null,
       s.fareReportedAt ?? null,
       s.replacedAt ?? null,
+      s.deletedAt ?? null,
     ],
   );
   return rows[0]!.id;
