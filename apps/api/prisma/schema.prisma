@@ -1,0 +1,184 @@
+// Domain model: spec §4. Invariants: spec §5.
+//
+// - Geometry columns are Unsupported(...) (SRID 4326, [lng, lat]). Prisma can read
+//   the other columns of these models but cannot create them: every spatial read and
+//   write goes through the api `geo` module.
+// - Tables and columns are snake_case so the raw SQL in `geo` stays readable.
+// - CHECK constraints live in the migrations (Prisma has no syntax for them); each
+//   one is listed next to its model below.
+// - The OSM road network lives in the `roads` schema (osm2pgrouting), outside Prisma.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user
+  admin
+
+  @@map("role")
+}
+
+enum SubmissionState {
+  current // the version everyone sees; exactly one per route
+  pending // a route update in an open review round
+  history // a former current version (read-only)
+
+  @@map("submission_state")
+}
+
+/// Better Auth's core user table (its session/account/verification tables arrive in M4).
+/// `name` is the public, pseudonymous display name; `email` is never public.
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  role          Role     @default(user)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ranks           Rank[]
+  submissions     Submission[]
+  votes           Vote[]
+  reports         Report[]     @relation("reporter")
+  resolvedReports Report[]     @relation("resolver")
+
+  @@map("user")
+}
+
+model Rank {
+  id          String                               @id @default(uuid(7)) @db.Uuid
+  name        String
+  location    Unsupported("geometry(Point, 4326)")
+  createdById String                               @map("created_by_id")
+  createdAt   DateTime                             @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt   DateTime?                            @map("deleted_at") @db.Timestamptz(3)
+
+  createdBy     User         @relation(fields: [createdById], references: [id])
+  originOf      Submission[] @relation("originRank")
+  destinationOf Submission[] @relation("destinationRank")
+  reports       Report[]
+
+  @@index([location], type: Gist)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([createdById])
+  @@map("rank")
+}
+
+/// A one-directional route: a container for its submissions (rule 2, 5).
+/// CHECK route_round_both_or_neither: round_started_at and round_ends_at are both set or both null.
+model Route {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  /// Nullable only so a route and its first submission can be inserted in one transaction.
+  currentSubmissionId String?   @unique @map("current_submission_id") @db.Uuid
+  roundStartedAt      DateTime? @map("round_started_at") @db.Timestamptz(3)
+  roundEndsAt         DateTime? @map("round_ends_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  currentSubmission Submission?  @relation("currentSubmission", fields: [currentSubmissionId], references: [id])
+  submissions       Submission[] @relation("routeSubmissions")
+
+  @@index([roundEndsAt])
+  @@map("route")
+}
+
+/// One user's version of a route. Immutable after creation (rule 11), except soft delete
+/// and the state changes made when a review round closes.
+/// CHECK submission_fare_range: fare_cents is null or 0 < fare_cents <= 50000 (rule 13).
+/// CHECK submission_fare_has_date: a fare always has fare_reported_at (rule 13).
+/// CHECK submission_ranks_differ: two rank endpoints are different ranks (rule 1).
+/// CHECK submission_replaced_iff_history: replaced_at is set exactly when state = 'history'.
+/// Operating times are deliberately unchecked: end < start means overnight (rule 12).
+model Submission {
+  id                String                                    @id @default(uuid(7)) @db.Uuid
+  routeId           String                                    @map("route_id") @db.Uuid
+  authorId          String                                    @map("author_id")
+  state             SubmissionState
+  /// Where the route starts and ends, snapped to the street.
+  origin            Unsupported("geometry(Point, 4326)")
+  destination       Unsupported("geometry(Point, 4326)")
+  originRankId      String?                                   @map("origin_rank_id") @db.Uuid
+  destinationRankId String?                                   @map("destination_rank_id") @db.Uuid
+  /// The server-computed street path, origin to destination.
+  geometry          Unsupported("geometry(LineString, 4326)")
+  /// The dots as tapped, in order; may be empty.
+  dots              Unsupported("geometry(MultiPoint, 4326)")
+  nickname          String?
+  /// Local time, SAST.
+  operatingStart    DateTime?                                 @map("operating_start") @db.Time(0)
+  operatingEnd      DateTime?                                 @map("operating_end") @db.Time(0)
+  operatingNote     String?                                   @map("operating_note")
+  fareCents         Int?                                      @map("fare_cents")
+  fareReportedAt    DateTime?                                 @map("fare_reported_at") @db.Timestamptz(3)
+  replacedAt        DateTime?                                 @map("replaced_at") @db.Timestamptz(3)
+  createdAt         DateTime                                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt         DateTime?                                 @map("deleted_at") @db.Timestamptz(3)
+
+  route           Route    @relation("routeSubmissions", fields: [routeId], references: [id])
+  author          User     @relation(fields: [authorId], references: [id])
+  originRank      Rank?    @relation("originRank", fields: [originRankId], references: [id])
+  destinationRank Rank?    @relation("destinationRank", fields: [destinationRankId], references: [id])
+  currentOf       Route?   @relation("currentSubmission")
+  votes           Vote[]
+  reports         Report[]
+
+  /// Rule 5: at most one current submission per route.
+  @@unique([routeId], map: "submission_one_current_per_route", where: raw("state = 'current'"))
+  @@index([routeId])
+  @@index([authorId])
+  @@index([originRankId])
+  @@index([destinationRankId])
+  @@index([geometry], type: Gist)
+  @@index([origin], type: Gist)
+  @@index([destination], type: Gist)
+  @@map("submission")
+}
+
+/// One vote per user per submission (rule 15). No self-votes (rule 16) is enforced by the API.
+/// CHECK vote_value: value is -1 or +1.
+model Vote {
+  userId       String   @map("user_id")
+  submissionId String   @map("submission_id") @db.Uuid
+  value        Int      @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User       @relation(fields: [userId], references: [id])
+  submission Submission @relation(fields: [submissionId], references: [id])
+
+  @@id([userId, submissionId])
+  @@index([submissionId])
+  @@map("vote")
+}
+
+/// CHECK report_one_target: exactly one of rank_id and submission_id is set.
+model Report {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  reporterId   String    @map("reporter_id")
+  rankId       String?   @map("rank_id") @db.Uuid
+  submissionId String?   @map("submission_id") @db.Uuid
+  reason       String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(3)
+  resolvedById String?   @map("resolved_by_id")
+
+  reporter   User        @relation("reporter", fields: [reporterId], references: [id])
+  resolvedBy User?       @relation("resolver", fields: [resolvedById], references: [id])
+  rank       Rank?       @relation(fields: [rankId], references: [id])
+  submission Submission? @relation(fields: [submissionId], references: [id])
+
+  @@index([rankId])
+  @@index([submissionId])
+  @@index([resolvedAt])
+  @@map("report")
+}
