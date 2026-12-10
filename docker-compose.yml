@@ -1,0 +1,30 @@
+# Local database: Postgres 17 + PostGIS + pgRouting + pg_trgm, plus the OSM import
+# tools. Host port 5434 (5432 is a local Windows Postgres, 5433 the M0 spike).
+name: taxi
+
+services:
+  db:
+    build: ./db
+    image: taxi-db:dev
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taxi}
+      POSTGRES_USER: ${POSTGRES_USER:-taxi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm dev once, or copy .env.example to .env}
+    # The whole roads table fits in cache; JIT off because its compile time
+    # dominates one-off routing queries (measured in M0, spike/m0/FINDINGS.md).
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1GB", "-c", "work_mem=32MB", "-c", "jit=off"]
+    ports:
+      - "${DB_PORT:-5434}:5432"
+    shm_size: 256mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./data:/data
+      - ./db/import:/scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
