@@ -1,0 +1,25 @@
+/* Placeholder styles; the neobrutalist design pass is M9. */
+:root {
+  font-family: system-ui, sans-serif;
+  color: #000;
+  background: #fff;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+dt {
+  font-weight: 700;
+  margin-top: 0.75rem;
+}
+
+dd {
+  margin: 0;
+}
