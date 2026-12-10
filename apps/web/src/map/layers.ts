@@ -12,14 +12,17 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const byZoom = (...stops: number[]): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], ...stops];
 
-/** The base style's label font, so rank names match the map. */
-function labelFont(map: MlMap): string[] | ExpressionSpecification {
-  for (const layer of map.getStyle().layers) {
-    if (layer.type !== 'symbol') continue;
-    const font = map.getLayoutProperty(layer.id, 'text-font') as string[] | ExpressionSpecification | undefined;
-    if (font) return font;
-  }
-  return ['Noto Sans Regular'];
+/**
+ * A regular (upright) font from the base style, so rank names match the map. The first
+ * label layers are often italic water names, so prefer a font stack that has "Regular".
+ */
+function labelFont(map: MlMap): string[] {
+  const stacks = map
+    .getStyle()
+    .layers.filter((l) => l.type === 'symbol')
+    .map((l) => map.getLayoutProperty(l.id, 'text-font') as unknown)
+    .filter((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string'));
+  return stacks.find((s) => s.some((f) => f.includes('Regular'))) ?? stacks[0] ?? ['Noto Sans Regular'];
 }
 
 /** Adds the route and rank sources and layers. Call once the style has loaded. */
