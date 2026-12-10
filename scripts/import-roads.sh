@@ -4,8 +4,8 @@
 # watching free space on the drive that holds Docker's disk; stops the import if it
 # drops below MIN_FREE_MB (default 2048). Settings, all optional:
 #   PBF=data/<file>.osm.pbf   extract to import (default data/south-africa-latest.osm.pbf)
-#   BBOX=minLng,minLat,maxLng,maxLat | none   (default: City of Johannesburg)
-#   RECLIP=1                  redo the clip
+#   BBOX=minLng,minLat,maxLng,maxLat | none   (default: Gauteng)
+#   RECLIP=1                  redo the road filter and the clip
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.." || exit 1
@@ -33,7 +33,7 @@ free_mb() { df -Pm "$DRIVE" | awk 'NR==2 {print $4}'; }
 echo "free before: $(free_mb) MB (stop threshold ${MIN_FREE_MB} MB)"
 docker compose exec -T \
   -e PBF="/$PBF" \
-  -e BBOX="${BBOX:-27.60,-26.55,28.30,-25.85}" \
+  -e BBOX="${BBOX:-27.10,-26.97,29.15,-25.06}" \
   -e RECLIP="${RECLIP:-0}" \
   db bash /scripts/import-roads.sh &
 IMPORT_PID=$!

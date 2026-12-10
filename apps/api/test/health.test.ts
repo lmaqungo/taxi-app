@@ -16,7 +16,7 @@ describe('GET /api/health', () => {
     const body = HealthResponseSchema.parse(res.body);
     expect(body.db.postgis).toMatch(/^3\./);
     expect(body.db.pgrouting).toMatch(/^4\./);
-    // Tests run after `pnpm roads:import` (locally the JHB clip, on CI the fixture).
+    // Tests run after `pnpm roads:import` (locally the Gauteng clip, on CI the fixture).
     expect(body.db.roads?.edges).toBeGreaterThan(0);
     expect(body.db.roads?.vertices).toBeGreaterThan(0);
   });
