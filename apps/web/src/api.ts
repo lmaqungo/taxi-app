@@ -1,5 +1,8 @@
 import {
   CreatedRouteSchema,
+  CreatedUpdateSchema,
+  SubmissionResponseSchema,
+  VoteResultSchema,
   LegsResponseSchema,
   NearbyRanksResponseSchema,
   RankDetailSchema,
@@ -18,6 +21,10 @@ import {
   type CreateRank,
   type CreateRoute,
   type CreatedRoute,
+  type CreatedUpdate,
+  type SubmissionResponse,
+  type VoteResult,
+  type VoteValue,
   type Leg,
   type LngLat,
   type NearbyRank,
@@ -167,6 +174,56 @@ export async function fetchRoute(routeId: string, fetchImpl: typeof fetch = fetc
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`/api/routes/:routeId failed: HTTP ${res.status}`);
   return RouteDetailSchema.parse(await res.json());
+}
+
+export type SuggestUpdateResult = { kind: 'created'; update: CreatedUpdate } | { kind: 'refused'; message: string };
+
+/** POST /api/routes/:routeId/updates: suggest a route update (§7.4). Throws only on network errors and unexpected responses. */
+export async function suggestUpdate(routeId: string, body: CreateRoute, fetchImpl: typeof fetch = fetch): Promise<SuggestUpdateResult> {
+  const res = await fetchImpl(`/api/routes/${encodeURIComponent(routeId)}/updates`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json: unknown = await res.json().catch(() => null);
+  if (res.status === 201) return { kind: 'created', update: CreatedUpdateSchema.parse(json) };
+  if (res.status === 401) return { kind: 'refused', message: 'Log in again to suggest an update.' };
+  if (res.status === 400) return { kind: 'refused', message: 'Check the details and try again.' };
+  if (res.status === 404 || res.status === 422 || res.status === 429) {
+    return { kind: 'refused', message: errorMessage(json) ?? 'The update could not be saved.' };
+  }
+  throw new Error(`/api/routes/:routeId/updates failed: HTTP ${res.status}`);
+}
+
+/** GET /api/submissions/:submissionId: one version, to preview from the version history (§6). Null when gone. */
+export async function fetchSubmission(
+  submissionId: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<SubmissionResponse | null> {
+  const res = await fetchImpl(`/api/submissions/${encodeURIComponent(submissionId)}`, { signal: signal ?? null });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/submissions/:submissionId failed: HTTP ${res.status}`);
+  return SubmissionResponseSchema.parse(await res.json());
+}
+
+export type VoteOutcome = { kind: 'done'; result: VoteResult } | { kind: 'refused'; message: string };
+
+/**
+ * PUT (a value) or DELETE (null) /api/submissions/:submissionId/vote: cast, change or
+ * withdraw a vote (rule 15). Throws only on network errors and unexpected responses.
+ */
+export async function vote(submissionId: string, value: VoteValue | null, fetchImpl: typeof fetch = fetch): Promise<VoteOutcome> {
+  const res = await fetchImpl(`/api/submissions/${encodeURIComponent(submissionId)}/vote`, {
+    method: value === null ? 'DELETE' : 'PUT',
+    headers: { 'content-type': 'application/json' },
+    ...(value === null ? {} : { body: JSON.stringify({ value }) }),
+  });
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok) return { kind: 'done', result: VoteResultSchema.parse(json) };
+  if (res.status === 401) return { kind: 'refused', message: 'Log in again to vote.' };
+  if ([403, 404, 409, 429].includes(res.status)) return { kind: 'refused', message: errorMessage(json) ?? 'Your vote could not be saved.' };
+  throw new Error(`/api/submissions/:submissionId/vote failed: HTTP ${res.status}`);
 }
 
 /** GET /api/search: ranks by name and routes by end name or nickname (§8). */

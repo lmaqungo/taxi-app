@@ -5,6 +5,18 @@ const SA_TIME_ZONE = 'Africa/Johannesburg';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: SA_TIME_ZONE });
 
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: SA_TIME_ZONE });
+
+/** "25 Dec 2026", in SAST. */
+export function formatDay(iso: string): string {
+  return DAY.format(new Date(iso));
+}
+
+/** A net or round score with its sign: "+3", "0", "−2". */
+export function formatScore(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+}
+
 /** "Mar 2026", in SAST. */
 export function formatMonth(iso: string): string {
   return MONTH.format(new Date(iso));

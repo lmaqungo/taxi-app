@@ -61,11 +61,17 @@ describe('routeById (the detail drawer, §6)', () => {
         fareCents: 1850,
         fareReportedAt,
       });
-      const detail = RouteDetailSchema.parse(await routeById(db, routeId));
-      expect(detail).toMatchObject({
-        routeId,
+      const detail = RouteDetailSchema.parse(await routeById(db, routeId, null));
+      expect(detail).toMatchObject({ routeId, name: 'Main Reef Road roadside pickup → Northgate Mall', status: 'new', round: null });
+      expect(detail.current).toMatchObject({
         submissionId,
+        state: 'current',
+        authorName: author.name,
         name: 'Main Reef Road roadside pickup → Northgate Mall',
+        net: 0,
+        roundScore: null,
+        myVote: null,
+        mine: false,
         origin: { name: 'Main Reef Road roadside pickup', rankId: null },
         destination: { name: 'Northgate Mall', rankId: northgate },
         nickname: 'via Main Reef',
@@ -75,16 +81,18 @@ describe('routeById (the detail drawer, §6)', () => {
         fareCents: 1850,
         fareReportedAt: fareReportedAt.toISOString(), // rule 14
       });
-      expect(detail.geometry.coordinates).toEqual([A, B]);
-      expect(detail.bbox).toEqual([A[0], A[1], B[0], B[1]]);
+      expect(detail.current.geometry.coordinates).toEqual([A, B]);
+      expect(detail.current.bbox).toEqual([A[0], A[1], B[0], B[1]]);
+      expect(detail.pending).toEqual([]);
+      expect(detail.history).toEqual([]);
     }));
 
   it('prefers a roadside label to the street, and names an end with no street', () =>
     inRollback(pool, async (db) => {
       const { routeId } = await addRoute(db, { originLabel: 'Kine Centre', originStreet: 'Commissioner Street' });
-      const detail = await routeById(db, routeId);
+      const detail = await routeById(db, routeId, null);
       expect(detail?.name).toBe('Kine Centre → Roadside drop-off');
-      expect(detail).toMatchObject({ operatingStart: null, operatingEnd: null, fareCents: null, fareReportedAt: null });
+      expect(detail?.current).toMatchObject({ operatingStart: null, operatingEnd: null, fareCents: null, fareReportedAt: null });
     }));
 
   it('is updated when the current version became current: the later of its creation and the last replacement', () =>
@@ -92,16 +100,16 @@ describe('routeById (the detail drawer, §6)', () => {
       const created = new Date('2026-01-01T00:00:00Z');
       const replaced = new Date('2026-02-01T00:00:00Z');
       const { routeId } = await addRoute(db, { createdAt: created });
-      expect((await routeById(db, routeId))?.updatedAt).toBe(created.toISOString());
+      expect((await routeById(db, routeId, null))?.updatedAt).toBe(created.toISOString());
       await insertTestSubmission(db, { routeId, authorId: author.id, origin: A, destination: B, state: 'history', replacedAt: replaced });
-      expect((await routeById(db, routeId))?.updatedAt).toBe(replaced.toISOString());
+      expect((await routeById(db, routeId, null))?.updatedAt).toBe(replaced.toISOString());
     }));
 
   it('is null for an unknown route, or one whose current submission is deleted (rule 17)', () =>
     inRollback(pool, async (db) => {
-      expect(await routeById(db, randomUUID())).toBeNull();
+      expect(await routeById(db, randomUUID(), null)).toBeNull();
       const { routeId } = await addRoute(db, { deletedAt: new Date() });
-      expect(await routeById(db, routeId)).toBeNull();
+      expect(await routeById(db, routeId, null)).toBeNull();
     }));
 });
 
@@ -140,6 +148,7 @@ describe('routesInBbox properties (the filters, §8)', () => {
         operatingStart: '05:00',
         operatingEnd: '20:00',
         fareCents: 1500,
+        status: 'new',
       });
       expect(Date.parse(feature!.properties.updatedAt)).not.toBeNaN();
     }));

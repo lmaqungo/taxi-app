@@ -13,6 +13,7 @@ const route = (r: Partial<FilterableRoute> = {}): FilterableRoute => ({
   operatingEnd: null,
   fareCents: null,
   updatedAt: '2026-12-01T00:00:00Z',
+  status: 'new',
   ...r,
 });
 
@@ -87,6 +88,14 @@ describe('matchesFilters', () => {
     expect(matchesFilters(route({ updatedAt: '2026-11-11T07:59:00Z' }), { ...f, updatedWithinDays: 90 }, NOW)).toBe(true);
   });
 
+  it('status: keeps only the chosen statuses (hide new routes drops new)', () => {
+    const hideNew = { ...NO_FILTERS, statuses: ['confirmed', 'contested'] as const };
+    expect(matchesFilters(route({ status: 'confirmed' }), hideNew, NOW)).toBe(true);
+    expect(matchesFilters(route({ status: 'contested' }), hideNew, NOW)).toBe(true);
+    expect(matchesFilters(route({ status: 'new' }), hideNew, NOW)).toBe(false);
+    expect(matchesFilters(route({ status: 'new' }), { ...NO_FILTERS, statuses: [] }, NOW)).toBe(false);
+  });
+
   it('combines filters with AND', () => {
     const f = { ...NO_FILTERS, rankId: RANK_A, maxFareCents: 2000 };
     expect(matchesFilters(route({ originRankId: RANK_A, fareCents: 1800 }), f, NOW)).toBe(true);
@@ -100,5 +109,10 @@ describe('panelFilterCount', () => {
     expect(panelFilterCount(NO_FILTERS)).toBe(0);
     expect(panelFilterCount({ ...NO_FILTERS, rankId: RANK_A })).toBe(0);
     expect(panelFilterCount({ ...NO_FILTERS, operatingNow: true, maxFareCents: 1000, updatedWithinDays: 90, destinationRankId: RANK_B })).toBe(4);
+  });
+
+  it('counts a narrowed status set once', () => {
+    expect(panelFilterCount({ ...NO_FILTERS, statuses: ['confirmed'] })).toBe(1);
+    expect(panelFilterCount({ ...NO_FILTERS, statuses: ['new', 'contested', 'confirmed'] })).toBe(0);
   });
 });

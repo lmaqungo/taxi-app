@@ -1,6 +1,8 @@
-// Drawing and saving routes (spec §7.1–7.3): live legs and the new-route body.
+// Drawing and saving routes (spec §7.1–7.4): live legs, the new-route and route-update body,
+// and the detail drawer (§6).
 import { z } from 'zod';
 import { LngLatSchema } from './geo.ts';
+import { RouteStatusSchema, VoteValueSchema } from './votes.ts';
 import { ENDPOINT_LABEL_MAX, FARE_MAX_CENTS, MAX_DOTS, NICKNAME_MAX, OPERATING_NOTE_MAX } from './limits.ts';
 
 // Responses use [lng, lat] without the South Africa bounds: they are produced by the server.
@@ -87,7 +89,7 @@ export const OperatingNoteSchema = shortText(OPERATING_NOTE_MAX, 'Note');
 export const FareCentsSchema = z.number().int().positive().max(FARE_MAX_CENTS);
 
 /**
- * Body of POST /api/routes (§7.1.9). The client sends only the points; the server computes
+ * Body of POST /api/routes (§7.1.9) and of POST /api/routes/:routeId/updates (§7.4). The client sends only the points; the server computes
  * the street path (rule 10). Every detail is optional. Operating times are not clamped:
  * end before start means overnight (rule 12). A label is only for a roadside end.
  */
@@ -156,14 +158,15 @@ export const TimestampSchema = z.iso.datetime({ offset: true });
 const EndpointSchema = z.object({ name: z.string(), rankId: z.uuid().nullable() });
 
 /**
- * GET /api/routes/:routeId: a route's current submission, for the detail drawer (§6).
- * Times are "HH:MM" SAST and may be missing; end before start means overnight (rule 12).
- * A fare always comes with the date it was reported (rule 14). `updatedAt` is when the
- * current version became current (§8). `bbox` frames the path. No author: §6 lists none.
+ * One version of a route as the drawer shows it (§6). Times are "HH:MM" SAST and may be
+ * missing; end before start means overnight (rule 12). A fare always comes with the date it
+ * was reported (rule 14). `bbox` frames the path. The author is a public display name only.
  */
-export const RouteDetailSchema = z.object({
-  routeId: z.uuid(),
+export const SubmissionViewSchema = z.object({
   submissionId: z.uuid(),
+  state: z.enum(['current', 'pending', 'history']),
+  authorName: z.string(),
+  createdAt: TimestampSchema,
   name: z.string(),
   origin: EndpointSchema,
   destination: EndpointSchema,
@@ -173,8 +176,56 @@ export const RouteDetailSchema = z.object({
   operatingNote: z.string().nullable(),
   fareCents: z.number().int().positive().nullable(),
   fareReportedAt: TimestampSchema.nullable(),
-  updatedAt: TimestampSchema,
   geometry: LineStringSchema,
   bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
 });
+export type SubmissionView = z.infer<typeof SubmissionViewSchema>;
+
+/**
+ * A version that can be voted on: the current submission or a pending update. `net` counts
+ * all its votes; `roundScore` only those cast or changed in the open round (rule 7), null
+ * with no round. `myVote` and `mine` describe the signed-in caller (null and false when
+ * signed out); a user can't vote on their own submission (rule 16).
+ */
+export const SubmissionDetailSchema = SubmissionViewSchema.extend({
+  net: z.number().int(),
+  roundScore: z.number().int().nullable(),
+  myVote: VoteValueSchema.nullable(),
+  mine: z.boolean(),
+});
+export type SubmissionDetail = z.infer<typeof SubmissionDetailSchema>;
+
+/** A former current version, listed in the version history (§6): read-only (rule 8). */
+export const HistoryEntrySchema = z.object({
+  submissionId: z.uuid(),
+  authorName: z.string(),
+  createdAt: TimestampSchema,
+  replacedAt: TimestampSchema,
+});
+export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
+
+/**
+ * GET /api/routes/:routeId: the detail drawer (§6). `name` and `updatedAt` are those of the
+ * current version; `updatedAt` is when it became current (§8). While a review round is open,
+ * `round` says when it opened and closes, and `pending` lists the updates in it (rule 7).
+ * `history` is newest first.
+ */
+export const RouteDetailSchema = z.object({
+  routeId: z.uuid(),
+  name: z.string(),
+  status: RouteStatusSchema,
+  updatedAt: TimestampSchema,
+  round: z.object({ startedAt: TimestampSchema, endsAt: TimestampSchema }).nullable(),
+  current: SubmissionDetailSchema,
+  pending: z.array(SubmissionDetailSchema),
+  history: z.array(HistoryEntrySchema),
+});
 export type RouteDetail = z.infer<typeof RouteDetailSchema>;
+
+/** GET /api/submissions/:submissionId: one version, to preview from the version history (§6). */
+export const SubmissionResponseSchema = SubmissionViewSchema.extend({ routeId: z.uuid() });
+export type SubmissionResponse = z.infer<typeof SubmissionResponseSchema>;
+
+/** 201 body of POST /api/routes/:routeId/updates: the pending update, and when its round closes. */
+export const CreatedUpdateSchema = z.object({ routeId: z.uuid(), submissionId: z.uuid(), roundEndsAt: TimestampSchema });
+export type CreatedUpdate = z.infer<typeof CreatedUpdateSchema>;

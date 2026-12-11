@@ -11,9 +11,12 @@ import {
   fetchRanks,
   fetchRoute,
   fetchRoutes,
+  fetchSubmission,
   geocode,
   renameRank,
   searchMap,
+  suggestUpdate,
+  vote,
 } from './api.ts';
 
 const BBOX: Bbox = [27.9, -26.1, 28.05, -25.95];
@@ -35,6 +38,7 @@ const routes = {
         operatingEnd: null,
         fareCents: null,
         updatedAt: '2026-12-11T10:00:00.000Z',
+        status: 'confirmed',
       },
     },
   ],
@@ -51,8 +55,9 @@ const ranks = {
 };
 
 function stubFetch(status: number, body: unknown, seen: string[] = []): typeof fetch {
-  return (input) => {
-    seen.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+  return (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    seen.push(init?.method && init.method !== 'GET' ? `${init.method} ${url}` : url);
     return Promise.resolve(
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
     );
@@ -224,29 +229,88 @@ describe('createRoute', () => {
   });
 });
 
+const version = {
+  submissionId: ID,
+  state: 'current',
+  authorName: 'Thandi',
+  createdAt: '2026-03-04T10:00:00.000Z',
+  name: 'A → B',
+  origin: { name: 'A', rankId: null },
+  destination: { name: 'B', rankId: ID },
+  nickname: null,
+  operatingStart: '05:00',
+  operatingEnd: '20:00',
+  operatingNote: null,
+  fareCents: 1800,
+  fareReportedAt: '2026-03-04T10:00:00.000Z',
+  geometry: { type: 'LineString', coordinates: [[27.92, -26.04], [27.94, -26.06]] },
+  bbox: [27.92, -26.06, 27.94, -26.04],
+};
+
 describe('fetchRoute', () => {
   it('returns the route detail, or null when it is gone', async () => {
     const detail = {
       routeId: ID,
-      submissionId: ID,
       name: 'A → B',
-      origin: { name: 'A', rankId: null },
-      destination: { name: 'B', rankId: ID },
-      nickname: null,
-      operatingStart: '05:00',
-      operatingEnd: '20:00',
-      operatingNote: null,
-      fareCents: 1800,
-      fareReportedAt: '2026-03-04T10:00:00.000Z',
+      status: 'new',
       updatedAt: '2026-03-04T10:00:00.000Z',
-      geometry: { type: 'LineString', coordinates: [[27.92, -26.04], [27.94, -26.06]] },
-      bbox: [27.92, -26.06, 27.94, -26.04],
+      round: null,
+      current: { ...version, net: 2, roundScore: null, myVote: 1, mine: false },
+      pending: [],
+      history: [{ submissionId: ID, authorName: 'Sipho', createdAt: '2026-01-04T10:00:00.000Z', replacedAt: '2026-03-04T10:00:00.000Z' }],
     };
     const seen: string[] = [];
     await expect(fetchRoute(ID, stubFetch(200, detail, seen))).resolves.toEqual(detail);
     expect(seen).toEqual([`/api/routes/${ID}`]);
     await expect(fetchRoute(ID, stubFetch(404, { error: 'route not found' }))).resolves.toBeNull();
     await expect(fetchRoute(ID, stubFetch(500, {}))).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('fetchSubmission', () => {
+  it('returns a version to preview, or null when it is gone', async () => {
+    const body = { ...version, state: 'history', routeId: ID };
+    const seen: string[] = [];
+    await expect(fetchSubmission(ID, stubFetch(200, body, seen))).resolves.toEqual(body);
+    expect(seen).toEqual([`/api/submissions/${ID}`]);
+    await expect(fetchSubmission(ID, stubFetch(404, {}))).resolves.toBeNull();
+  });
+});
+
+describe('vote', () => {
+  it('puts a vote, deletes a withdrawn one, and returns the new scores', async () => {
+    const seen: string[] = [];
+    const result = { net: 3, roundScore: null, myVote: 1 };
+    await expect(vote(ID, 1, stubFetch(200, result, seen))).resolves.toEqual({ kind: 'done', result });
+    await expect(vote(ID, null, stubFetch(200, { ...result, myVote: null }, seen))).resolves.toMatchObject({ kind: 'done' });
+    expect(seen).toEqual([`PUT /api/submissions/${ID}/vote`, `DELETE /api/submissions/${ID}/vote`]);
+  });
+
+  it.each([
+    [403, { error: "You can't vote on your own route." }, "You can't vote on your own route."],
+    [409, { error: "Former versions can't be voted on." }, "Former versions can't be voted on."],
+    [429, { error: 'You can vote up to 200 times a day. Try again tomorrow.' }, 'You can vote up to 200 times a day. Try again tomorrow.'],
+    [401, {}, 'Log in again to vote.'],
+  ])('turns HTTP %i into a message', async (status, json, message) => {
+    await expect(vote(ID, -1, stubFetch(status, json))).resolves.toEqual({ kind: 'refused', message });
+  });
+});
+
+describe('suggestUpdate', () => {
+  const body = { points: [{ at: [28.0435, -26.20455] as [number, number] }, { at: [28.046, -26.20424] as [number, number] }] };
+
+  it('posts the update and returns it with the end of its round', async () => {
+    const created = { routeId: ID, submissionId: ID, roundEndsAt: '2026-12-25T10:00:00.000Z' };
+    const seen: string[] = [];
+    await expect(suggestUpdate(ID, body, stubFetch(201, created, seen))).resolves.toEqual({ kind: 'created', update: created });
+    expect(seen).toEqual([`POST /api/routes/${ID}/updates`]);
+  });
+
+  it.each([
+    [404, { error: 'This route is no longer on the map.' }, 'This route is no longer on the map.'],
+    [401, {}, 'Log in again to suggest an update.'],
+  ])('turns HTTP %i into a message', async (status, json, message) => {
+    await expect(suggestUpdate(ID, body, stubFetch(status, json))).resolves.toEqual({ kind: 'refused', message });
   });
 });
 

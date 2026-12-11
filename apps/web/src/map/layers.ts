@@ -1,6 +1,7 @@
-// Map sources and layers for routes and ranks (spec §6, §11). Uber style: a thick
-// flag-blue line on a darker casing. A hovered route gets a white outline; the selected
-// route is drawn in gold on top while the others dim. Status line styles arrive in M7.
+// Map sources and layers for routes and ranks (spec §6, §11). Uber style: a flag-blue line
+// on a darker casing, styled by status: confirmed is solid and thick, contested is dashed,
+// new is thin and translucent. A hovered route gets a white outline; the selected route is
+// drawn in gold on top while the others dim.
 import type { FeatureCollection } from 'geojson';
 import type { ExpressionSpecification, FilterSpecification, Map as MlMap } from 'maplibre-gl';
 import { RANKS_MIN_ZOOM, ROUTES_MIN_ZOOM } from '@taxi/shared';
@@ -11,7 +12,7 @@ export const RANKS_SOURCE = 'ranks';
 /** An invisible wide line along each route: what a tap or hover hits (§6). */
 export const ROUTES_HIT_LAYER = 'routes-hit';
 /** The base route layers, dimmed while a route is selected. */
-export const ROUTE_BASE_LAYERS = ['routes-casing', 'routes-line'] as const;
+export const ROUTE_BASE_LAYERS = ['routes-casing', 'routes-line', 'routes-line-contested'] as const;
 /** Layers that draw the hovered routes; filtered to their ids. */
 export const ROUTE_HOVER_LAYERS = ['routes-hover-edge', 'routes-hover-outline', 'routes-hover-line'] as const;
 /** The selected route, from its detail (so it shows at any zoom, and whatever the filters). */
@@ -34,18 +35,47 @@ export function routeIdFilter(routeIds: string[]): FilterSpecification {
   return routeIds.length === 0 ? NONE : ['in', ['get', 'routeId'], ['literal', routeIds]];
 }
 
-/**
- * Opacity of the base route layers: full with nothing selected; while a route is
- * selected the others dim, so it stands out (§6).
- */
-export function routeOpacity(selectedRouteId: string | null): ExpressionSpecification | number {
-  return selectedRouteId === null ? 1 : ['case', ['==', ['get', 'routeId'], selectedRouteId], 1, DIMMED_OPACITY];
-}
-
 /** Opacity of the other routes while one is selected. */
 export const DIMMED_OPACITY = 0.3;
 
+/** Opacity of a new route's line (§11 [S]: thin and translucent). */
+export const NEW_OPACITY = 0.55;
+
+/** A value per route status (§5). */
+const byStatus = (confirmed: number, contested: number, fresh: number): ExpressionSpecification => [
+  'match',
+  ['get', 'status'],
+  'confirmed',
+  confirmed,
+  'contested',
+  contested,
+  fresh,
+];
+
+const STATUS_OPACITY = byStatus(1, 1, NEW_OPACITY);
+
+/**
+ * Opacity of the base route layers: by status (new routes are translucent), and while a
+ * route is selected the others dim, so it stands out (§6).
+ */
+export function routeOpacity(selectedRouteId: string | null): ExpressionSpecification {
+  return selectedRouteId === null
+    ? STATUS_OPACITY
+    : ['*', STATUS_OPACITY, ['case', ['==', ['get', 'routeId'], selectedRouteId], 1, DIMMED_OPACITY]];
+}
+
 const byZoom = (...stops: number[]): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], ...stops];
+
+/** Line widths by zoom and status: [confirmed, contested, new] at the lowest and highest zoom. */
+const statusWidth = (low: [number, number, number], high: [number, number, number]): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ROUTES_MIN_ZOOM,
+  byStatus(...low),
+  16,
+  byStatus(...high),
+];
 
 /**
  * A regular (upright) font from the base style, so rank names match the map. The first
@@ -74,10 +104,16 @@ export function addMapLayers(map: MlMap): void {
       source: ROUTES_SOURCE,
       minzoom: ROUTES_MIN_ZOOM,
       layout: round,
-      paint: { 'line-color': COLORS.flagBlack, 'line-width': byZoom(ROUTES_MIN_ZOOM, 4, 16, 10) },
+      paint: {
+        'line-color': COLORS.flagBlack,
+        'line-width': statusWidth([5, 4, 3], [12, 10, 6]),
+        'line-opacity': routeOpacity(null),
+      },
     },
     firstLabel,
   );
+  // Confirmed and new routes: solid. Contested routes get their own dashed layer, so the
+  // dash pattern doesn't depend on data-driven line-dasharray.
   map.addLayer(
     {
       id: 'routes-line',
@@ -85,7 +121,29 @@ export function addMapLayers(map: MlMap): void {
       source: ROUTES_SOURCE,
       minzoom: ROUTES_MIN_ZOOM,
       layout: round,
-      paint: { 'line-color': COLORS.routeBlue, 'line-width': byZoom(ROUTES_MIN_ZOOM, 2, 16, 6) },
+      filter: ['!=', ['get', 'status'], 'contested'],
+      paint: {
+        'line-color': COLORS.routeBlue,
+        'line-width': statusWidth([3, 2.5, 1.5], [7, 6, 3]),
+        'line-opacity': routeOpacity(null),
+      },
+    },
+    firstLabel,
+  );
+  map.addLayer(
+    {
+      id: 'routes-line-contested',
+      type: 'line',
+      source: ROUTES_SOURCE,
+      minzoom: ROUTES_MIN_ZOOM,
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      filter: ['==', ['get', 'status'], 'contested'],
+      paint: {
+        'line-color': COLORS.routeBlue,
+        'line-width': byZoom(ROUTES_MIN_ZOOM, 2.5, 16, 6),
+        'line-dasharray': [2, 1.2],
+        'line-opacity': routeOpacity(null),
+      },
     },
     firstLabel,
   );

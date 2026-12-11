@@ -219,7 +219,7 @@ describe('POST /api/routes', () => {
       await insertTestSubmission(pool, { routeId, authorId: userId, state: 'pending' });
     }
     const res = await post(agent, { points: [{ at: WEST }, { at: EAST }] }).expect(429);
-    expect((res.body as { error: string }).error).toMatch(/up to 10 routes a day/);
+    expect((res.body as { error: string }).error).toMatch(/up to 10 routes and route updates a day/);
   });
 
   it('refuses requests from other origins (CSRF)', async () => {

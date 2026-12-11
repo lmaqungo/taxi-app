@@ -8,3 +8,4 @@ export * from './ranks.ts';
 export * from './routes.ts';
 export * from './search.ts';
 export * from './filters.ts';
+export * from './votes.ts';

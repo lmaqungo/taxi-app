@@ -257,6 +257,8 @@ model Vote {
 
   @@id([userId, submissionId])
   @@index([submissionId])
+  /// The daily vote limit (§9) counts a user's votes by updated_at.
+  @@index([userId, updatedAt])
   @@map("vote")
 }
 

@@ -46,7 +46,8 @@ pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf
 
 ## Conventions
 - Validate every API input with the zod schemas from `packages/shared`.
-- Protected endpoints use `requireUser(auth)` and read the user with `sessionUser(res)` (`apps/api/src/session.ts`). Never return another user's email; display names are the only public identity.
+- Protected endpoints use `requireUser(auth)` and read the user with `sessionUser(res)` (`apps/api/src/session.ts`). Public endpoints that show the signed-in user something extra (their votes) use `optionalUser(auth)` and `maybeUser(res)`. Never return another user's email; display names are the only public identity.
+- Status and round winners come from `routeStatus` and `roundWinner` in `packages/shared/src/votes.ts`; the SQL only counts votes. Review rounds close in `geo/rounds.ts` (`closeDueRounds`), called by a one-minute job in `apps/api/src/index.ts` and before route reads. Pass `now` in, so tests control the clock.
 - No user location is ever stored.
 - Keep the OSM attribution visible on the map.
 - Style all UI with Tailwind utility classes. `apps/web/src/index.css` holds only the Tailwind entry, `@theme` tokens and third-party CSS layer imports. No other CSS files or inline style objects, except values MapLibre needs as paint properties (`apps/web/src/theme.ts`, kept in step with `@theme`).

@@ -83,6 +83,24 @@ export const SEARCH_LIMIT = 5;
 /** Delay after typing stops before searching (§8 [S]). */
 export const SEARCH_DEBOUNCE_MS = 250;
 
+/** Status (§5 [S]): a route whose current submission has at least this net score is confirmed, else new. */
+export const CONFIRMED_MIN_NET = 3;
+
+/** Status (§5 [S]): contested when the top two round scores are both at least this… */
+export const CONTESTED_MIN_ROUND_SCORE = 3;
+
+/** …and at most this far apart. */
+export const CONTESTED_MAX_GAP = 2;
+
+/** A review round closes this many days after the first pending update opened it (rule 7 [S]). */
+export const REVIEW_ROUND_DAYS = 14;
+
+/** Votes cast or changed per user per 24 hours (§9 [S]). */
+export const VOTES_PER_DAY = 200;
+
+/** How often the api closes due review rounds (§7.4.7 [S]). Reads close a due round too. */
+export const ROUND_JOB_INTERVAL_MS = 60_000;
+
 /** The "updated in the last …" filter choices, in days (§8). */
 export const UPDATED_WITHIN_DAYS = [30, 90] as const;
 export type UpdatedWithinDays = (typeof UPDATED_WITHIN_DAYS)[number];

@@ -114,7 +114,7 @@ These must always hold. Enforce them in the database where possible, and in the 
 **Route updates and versions**
 5. A Route always has exactly **one current submission**. The map shows the current submission by default.
 6. A **route update** is a new submission attached to an existing Route, in the `pending` state. It may change anything about the route, including its endpoints (for example, extending it).
-7. **Review rounds:** the first pending update on a Route opens a review round that closes **14 days** later [S]. Updates submitted while a round is open join that round. **Every round starts from zero:** a submission's *round score* counts only the votes cast or changed during the round (`updatedAt ≥ roundStartedAt`), so the current submission gets no head start from its earlier votes. A user who voted on the current submission before the round votes again to have that vote count in the round. When the round closes, the submission with the highest round score, among the current submission and the pending updates, becomes current. A tie, including a round nobody voted in, keeps the current submission [S]. A replaced current submission moves to the version history, and the losing updates are soft-deleted, which removes them from the list.
+7. **Review rounds:** the first pending update on a Route opens a review round that closes **14 days** later [S]. Updates submitted while a round is open join that round. **Every round starts from zero:** a submission's *round score* counts only the votes cast or changed during the round (`updatedAt ≥ roundStartedAt`), so the current submission gets no head start from its earlier votes. A user who voted on the current submission before the round votes again to have that vote count in the round. When the round closes, the submission with the highest round score, among the current submission and the pending updates, becomes current. A tie for the top, between any of them (two updates included) and including a round nobody voted in, keeps the current submission [S]. A replaced current submission moves to the version history, and the losing updates are soft-deleted, which removes them from the list.
 8. The **version history** is read-only: its submissions can't be voted on and aren't shown on the map, except as a preview from the detail drawer.
 
 **Submissions**
@@ -122,7 +122,7 @@ These must always hold. Enforce them in the database where possible, and in the 
 10. A submission can only be saved if the path computation succeeded (every leg has a path, §7.3). The client sends only the origin, the dots and the destination; it never supplies the final geometry. The **server computes it**.
 11. Submissions are immutable after creation, except for soft-delete by the author or an admin [S], and the state changes made when a review round closes (rule 7).
 12. Operating times are both optional. If both are present and `end < start`, the route runs overnight. This is valid. **Times are not clamped.**
-13. `fareCents` is optional. If present: `0 < fareCents ≤ 50000` (R500 sanity cap) [S]. Setting a fare also sets `fareReportedAt`.
+13. `fareCents` is optional. If present: `0 < fareCents ≤ 50000` (R500 sanity cap) [S]. Setting a fare also sets `fareReportedAt`. A route update whose fare equals the current submission's keeps that submission's `fareReportedAt`, so an unchanged fare doesn't look newly reported; a new or changed fare is dated when it is saved (owner, 2026-12-11).
 14. The fare is always displayed with its date ("R18 · reported Mar 2026").
 
 **Votes**
@@ -195,11 +195,11 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 ### 7.4 Route updates
 1. A registered user selects a route and taps **"Suggest a route update"** in the detail drawer.
 2. The drawing toolbar opens as in §7.1. The current route is cleared from the drawing view, so the user can define the new version from scratch: add dots (starting or ending at a rank by tapping its marker) and confirm. The drawing starts empty [S].
-3. The details form is pre-filled from the current submission and can be changed [S].
+3. The details form is pre-filled from the current submission and can be changed [S]. An unchanged fare keeps its reported date (rule 13).
 4. Saving creates a **pending update** attached to the original Route (rule 6). It opens a review round, or joins the round that is already open (rule 7).
 5. During the round, users toggle between the current submission and the pending updates in the drawer and vote for the most accurate one.
 6. When the round closes, the winner becomes the route's current submission and the default everyone sees. The replaced version goes into the version history, and the losing updates are removed (rule 7).
-7. Rounds close at their `roundEndsAt` time. A periodic job closes due rounds, and a due round is also closed when its route is read, so a late job never shows a stale result [S].
+7. Rounds close at their `roundEndsAt` time. A periodic job closes due rounds every minute [S], and a due round is also closed when its route is read (the map's viewport fetch and the detail drawer), so a late job never shows a stale result [S].
 
 ### 7.5 Creating a rank
 A rank is a contribution of its own: a user can add one without drawing a route.
@@ -228,8 +228,8 @@ A rank is a contribution of its own: a user can add one without drawing a route.
 - Destination rank
 - **Operating now** (based on the operating times, in SAST). It needs both times; start equal to end means all day [S]. Routes with unknown hours are included, and a line under the search box counts how many are running and how many have unknown hours
 - Maximum fare. Routes without a reported fare are left out [S]
-- Status: confirmed / contested / new (M7)
-- **Hide new routes**, which hides routes with low votes (M7: it needs votes)
+- Status: confirmed / contested / new
+- **Hide new routes**, which hides routes with low votes: a quick toggle under the search box. It is the same setting as unticking "new" in the status filter, so the two always agree (owner, 2026-12-11)
 - Updated in the last 30 / 90 days. "Updated" is when the current version became current: when it was created, or when it won a review round [S]
 
 **Default:** every Route's current submission, all statuses, no filters.
@@ -319,7 +319,7 @@ Work through these in order. The order was changed on 2026-12-11 so routes can b
 - [x] M4 — Ranks (2026-12-11)
 - [x] M5 — Drawing + submission (2026-12-11)
 - [x] M6 — Detail drawer + search/filter (2026-12-11)
-- [ ] M7 — Voting, status and route updates
+- [x] M7 — Voting, status and route updates (2026-12-11)
 - [ ] M8 — Moderation
 - [ ] M9 — Design pass
 
@@ -361,6 +361,7 @@ Drawer from §6, search from §8 (places, ranks and routes), and every filter ex
 **M7 — Voting, status and route updates**
 Votes, status computation, status line styles, the status filter and hide new routes (§8), route updates (§7.4), review rounds, version history, and the drawer toggle between submissions.
 *Done when:* rules 5–8, 15–17 and the status thresholds are enforced and covered by tests; the status filter and hide new routes work; a round closes on time with the right winner; Playwright covers suggesting an update.
+*Outcome (2026-12-11):* met. Signed-in users vote up or down on the current version and on pending updates (`PUT`/`DELETE /api/submissions/:id/vote`); pressing a vote again withdraws it. Votes on your own version (403), on former versions (409) and on deleted ones (404) are refused, and the limit of 200 votes per user per day applies from M7. Status is computed from the votes with pure functions in `@taxi/shared` (`routeStatus`, `roundWinner`), served with every route on the map, and drawn by line style: confirmed solid and thick, contested dashed, new thin and translucent. The filter panel has a status filter, and "Hide new routes" under the search box drives its "new" box. "Suggest a route update" in the drawer opens the toolbar with an empty drawing and the details pre-filled; saving (`POST /api/routes/:id/updates`) adds a pending update and opens a 14-day review round, or joins the open one. The drawer shows when the review ends and toggles between the current version and each update, previewing the chosen one on the map with its own votes; the version history lists former versions (date and author) to preview, read-only. Rounds close with an injected clock in the tests: the update with the highest round score wins, a tie keeps the current version, the replaced version moves to the history and losing updates are soft-deleted. A job in the api closes due rounds every minute, and the viewport and drawer reads close a due round first. The `vote_daily` migration indexes votes for the daily limit. Viewport fetch with the scores: p95 72 ms. Playwright covers suggesting an update, the toggle, a second user's vote and hide new routes.
 
 **M8 — Moderation**
 Reports, admin role, soft delete, remaining rate limits.

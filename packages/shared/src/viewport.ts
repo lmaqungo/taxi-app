@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_BBOX_SPAN_DEG } from './limits.ts';
+import { RouteStatusSchema } from './votes.ts';
 
 /** [west, south, east, north] in degrees, SRID 4326. */
 export type Bbox = [west: number, south: number, east: number, north: number];
@@ -42,7 +43,8 @@ const RouteFeatureSchema = z.object({
   type: z.literal('Feature'),
   geometry: z.object({ type: z.literal('LineString'), coordinates: z.array(Position).min(2) }),
   // What the map needs without fetching each route: its name (hover tag, "Routes here")
-  // and the fields the filters read (§8). Times are "HH:MM" SAST; updatedAt is ISO 8601.
+  // and the fields the filters and line styles read (§8, §11). Times are "HH:MM" SAST;
+  // updatedAt is ISO 8601; status is computed from the votes (§5).
   properties: z.object({
     routeId: z.uuid(),
     submissionId: z.uuid(),
@@ -53,6 +55,7 @@ const RouteFeatureSchema = z.object({
     operatingEnd: z.string().nullable(),
     fareCents: z.number().int().nullable(),
     updatedAt: z.string(),
+    status: RouteStatusSchema,
   }),
 });
 export type RouteFeature = z.infer<typeof RouteFeatureSchema>;

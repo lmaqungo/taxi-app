@@ -61,6 +61,7 @@ describe('RoutesResponseSchema', () => {
       operatingEnd: null,
       fareCents: 1800,
       updatedAt: '2026-12-11T10:00:00.000+00:00',
+      status: 'new',
     },
   };
 

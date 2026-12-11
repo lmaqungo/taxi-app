@@ -1,6 +1,6 @@
-// Route filters (spec §8), applied in the browser to the routes of the viewport. Status
-// and "hide new routes" arrive with votes in M7.
+// Route filters (spec §8), applied in the browser to the routes of the viewport.
 import type { UpdatedWithinDays } from './limits.ts';
+import { ROUTE_STATUSES, type RouteStatus } from './votes.ts';
 
 /** The feature properties the filters read (GET /api/routes). */
 export interface FilterableRoute {
@@ -10,6 +10,7 @@ export interface FilterableRoute {
   operatingEnd: string | null;
   fareCents: number | null;
   updatedAt: string;
+  status: RouteStatus;
 }
 
 export interface RouteFilters {
@@ -23,6 +24,11 @@ export interface RouteFilters {
   maxFareCents: number | null;
   /** Routes whose current version became current within this many days. */
   updatedWithinDays: UpdatedWithinDays | null;
+  /**
+   * The statuses shown (§8); all three by default. "Hide new routes" is the same setting:
+   * it takes 'new' out of this list.
+   */
+  statuses: readonly RouteStatus[];
 }
 
 export const NO_FILTERS: RouteFilters = {
@@ -31,12 +37,26 @@ export const NO_FILTERS: RouteFilters = {
   operatingNow: false,
   maxFareCents: null,
   updatedWithinDays: null,
+  statuses: ROUTE_STATUSES,
 };
 
-/** How many filters of the filter panel are set (the rank from search has its own chip). */
+/** True when the status filter shows fewer than all three statuses. */
+export function statusFiltered(f: Pick<RouteFilters, 'statuses'>): boolean {
+  return ROUTE_STATUSES.some((s) => !f.statuses.includes(s));
+}
+
+/**
+ * How many filters of the filter panel are set (the rank from search has its own chip).
+ * The status filter counts once, however many statuses are hidden.
+ */
 export function panelFilterCount(f: RouteFilters): number {
-  return [f.destinationRankId !== null, f.operatingNow, f.maxFareCents !== null, f.updatedWithinDays !== null].filter(Boolean)
-    .length;
+  return [
+    f.destinationRankId !== null,
+    f.operatingNow,
+    f.maxFareCents !== null,
+    f.updatedWithinDays !== null,
+    statusFiltered(f),
+  ].filter(Boolean).length;
 }
 
 /** Minutes since midnight of an "HH:MM" time. */
@@ -75,5 +95,6 @@ export function matchesFilters(r: FilterableRoute, f: RouteFilters, now: Date): 
   if (f.operatingNow && operatingAt(r.operatingStart, r.operatingEnd, sastMinutes(now)) === 'stopped') return false;
   if (f.maxFareCents !== null && (r.fareCents === null || r.fareCents > f.maxFareCents)) return false;
   if (f.updatedWithinDays !== null && Date.parse(r.updatedAt) < now.getTime() - f.updatedWithinDays * DAY_MS) return false;
+  if (!f.statuses.includes(r.status)) return false;
   return true;
 }

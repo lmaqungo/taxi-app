@@ -1,6 +1,14 @@
 // What the map's filters are set to (spec §8), with the names of the chosen ranks so the
 // chips and the panel can show them. Pure, so it is unit-tested.
-import { NO_FILTERS, operatingAt, sastMinutes, type RouteFilters, type RouteProperties } from '@taxi/shared';
+import {
+  NO_FILTERS,
+  ROUTE_STATUSES,
+  operatingAt,
+  sastMinutes,
+  type RouteFilters,
+  type RouteProperties,
+  type RouteStatus,
+} from '@taxi/shared';
 
 export interface RankRef {
   rankId: string;
@@ -14,6 +22,8 @@ export interface FilterState {
   operatingNow: boolean;
   maxFareCents: number | null;
   updatedWithinDays: RouteFilters['updatedWithinDays'];
+  /** The statuses shown; "hide new routes" takes 'new' out (§8). */
+  statuses: readonly RouteStatus[];
 }
 
 export const EMPTY_FILTERS: FilterState = {
@@ -22,6 +32,7 @@ export const EMPTY_FILTERS: FilterState = {
   operatingNow: false,
   maxFareCents: null,
   updatedWithinDays: null,
+  statuses: ROUTE_STATUSES,
 };
 
 export function toRouteFilters(f: FilterState): RouteFilters {
@@ -32,8 +43,18 @@ export function toRouteFilters(f: FilterState): RouteFilters {
     operatingNow: f.operatingNow,
     maxFareCents: f.maxFareCents,
     updatedWithinDays: f.updatedWithinDays,
+    statuses: f.statuses,
   };
 }
+
+/** Shows or hides routes of one status, keeping the statuses in their usual order. */
+export function withStatus(f: FilterState, status: RouteStatus, shown: boolean): FilterState {
+  return { ...f, statuses: ROUTE_STATUSES.filter((s) => (s === status ? shown : f.statuses.includes(s))) };
+}
+
+/** "Hide new routes" (§8): the same setting as the status filter's "new" box. */
+export const hidesNew = (f: FilterState): boolean => !f.statuses.includes('new');
+export const setHideNew = (f: FilterState, hide: boolean): FilterState => withStatus(f, 'new', !hide);
 
 /** The panel's filters cleared; the rank chosen in search stays (it has its own chip). */
 export function clearPanel(f: FilterState): FilterState {

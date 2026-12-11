@@ -4,16 +4,26 @@ import { Map as MlMap, NavigationControl, setWorkerUrl, type GeoJSONSource } fro
 // relocates, leaving the map blank. Let Vite bundle the worker and hand MapLibre the URL.
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROUTES_MIN_ZOOM, matchesFilters, panelFilterCount, type Bbox, type LngLat, type Rank, type RouteHit } from '@taxi/shared';
+import {
+  ROUTES_MIN_ZOOM,
+  matchesFilters,
+  panelFilterCount,
+  type Bbox,
+  type LngLat,
+  type Rank,
+  type RouteDetail,
+  type RouteHit,
+} from '@taxi/shared';
 import { AccountButton } from '../account/AccountButton.tsx';
 import type { Place } from '../api.ts';
 import { Drawing } from '../drawing/Drawing.tsx';
 import { FilterPanel } from '../filters/FilterPanel.tsx';
-import { EMPTY_FILTERS, operatingCounts, toRouteFilters, type FilterState } from '../filters/filterState.ts';
+import { EMPTY_FILTERS, hidesNew, operatingCounts, setHideNew, toRouteFilters, type FilterState } from '../filters/filterState.ts';
 import { RankDialog } from '../ranks/RankDialog.tsx';
 import { useRankTaps } from '../ranks/useRankTaps.ts';
 import { RouteDrawer, type Selection } from '../routes/RouteDrawer.tsx';
 import { useRouteDetail } from '../routes/useRouteDetail.ts';
+import { useViewedVersion } from '../routes/useViewedVersion.ts';
 import { SearchBox } from '../search/SearchBox.tsx';
 import { BUTTON } from '../ui/classes.ts';
 import { RANKS_SOURCE, ROUTES_SOURCE, addMapLayers } from './layers.ts';
@@ -78,7 +88,15 @@ export function MapView({ apiKey }: { apiKey: string }) {
   const [openRankId, setOpenRankId] = useState<string | null>(null);
   // The toolbar being open sets the drawer aside, and route taps and hover with it (§6, §7).
   const [drawingOpen, setDrawingOpen] = useState(false);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [selection, setSelectionOnly] = useState<Selection | null>(null);
+  /** The version of the selected route being looked at (null: the current one), previewed on the map (§6). */
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const setSelection = useCallback((next: Selection | null, viewing: string | null = null) => {
+    setSelectionOnly(next);
+    setViewingId(viewing);
+  }, []);
+  /** A route the user is suggesting an update to (§7.4): the toolbar is open for it. */
+  const [suggestFor, setSuggestFor] = useState<RouteDetail | null>(null);
   /** A route to frame once its detail arrives (picked in search or the rank dialog); framed once. */
   const frameRouteId = useRef<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
@@ -129,37 +147,54 @@ export function MapView({ apiKey }: { apiKey: string }) {
 
   const selectedRouteId = selection?.kind === 'route' ? selection.routeId : null;
   const detail = useRouteDetail(selectedRouteId);
+  const viewed = useViewedVersion(detail.data, viewingId);
+  const viewedGeometry = (detail.data?.routeId === selectedRouteId && viewed?.submission?.geometry) || null;
 
   useEffect(() => setData(map, ROUTES_SOURCE, shownRoutes), [map, shownRoutes]);
   useEffect(() => setData(map, RANKS_SOURCE, ranks), [map, ranks]);
   useMiddleDragPan(map);
   useRankTaps(map, !toolActive, setOpenRankId);
-  useSelectedRoute(map, selectedRouteId, detail.data);
+  useSelectedRoute(map, selectedRouteId, viewedGeometry);
 
   const onRouteTap = useCallback((tapped: RouteRef[]) => {
     if (tapped.length === 0) setSelection(null);
     else if (tapped.length === 1) setSelection({ kind: 'route', routeId: tapped[0].routeId });
     else setSelection({ kind: 'choose', routes: tapped });
-  }, []);
+  }, [setSelection]);
   useRouteTaps(map, !drawingOpen, onRouteTap);
   useRouteHover(map, !drawingOpen);
 
-  const onDrawingOpen = useCallback((open: boolean) => {
-    setDrawingOpen(open);
-    if (open) setSelection(null);
-  }, []);
+  const onDrawingOpen = useCallback(
+    (open: boolean) => {
+      setDrawingOpen(open);
+      if (open) setSelection(null);
+    },
+    [setSelection],
+  );
 
-  const openRoute = useCallback((routeId: string) => {
-    frameRouteId.current = routeId;
-    setSelection({ kind: 'route', routeId });
-  }, []);
+  const openRoute = useCallback(
+    (routeId: string) => {
+      frameRouteId.current = routeId;
+      setSelection({ kind: 'route', routeId });
+    },
+    [setSelection],
+  );
+
+  // The update flow ended: back to the route's drawer, showing the new update if one was saved.
+  const onUpdateDone = useCallback(
+    (submissionId: string | null) => {
+      if (suggestFor) setSelection({ kind: 'route', routeId: suggestFor.routeId }, submissionId);
+      setSuggestFor(null);
+    },
+    [suggestFor, setSelection],
+  );
 
   // Frame a route picked in search or the rank dialog once its path is known, once.
   useEffect(() => {
     const route = detail.data;
     if (!map || !route || route.routeId !== frameRouteId.current) return;
     frameRouteId.current = null;
-    map.fitBounds(route.bbox, { padding: framePadding(map), maxZoom: 16 });
+    map.fitBounds(route.current.bbox, { padding: framePadding(map), maxZoom: 16 });
   }, [map, detail.data, selection]);
 
   const onPlace = useCallback(
@@ -177,7 +212,7 @@ export function MapView({ apiKey }: { apiKey: string }) {
     },
     [map],
   );
-  const closeDrawer = useCallback(() => setSelection(null), []);
+  const closeDrawer = useCallback(() => setSelection(null), [setSelection]);
   const onSearchRoute = useCallback((route: RouteHit) => openRoute(route.routeId), [openRoute]);
 
   const panelCount = panelFilterCount(routeFilters);
@@ -213,6 +248,15 @@ export function MapView({ apiKey }: { apiKey: string }) {
             </button>
           </p>
         )}
+        <label className="pointer-events-auto flex items-center gap-2 border-2 border-flag-black bg-flag-white px-3 py-1 text-sm font-bold text-flag-black">
+          <input
+            type="checkbox"
+            checked={hidesNew(filters)}
+            onChange={(e) => setFilters((f) => setHideNew(f, e.target.checked))}
+            className="size-5 accent-flag-green"
+          />
+          Hide new routes
+        </label>
         {counts && (
           <p role="status" className={BUBBLE}>
             {counts.running} running now · {counts.unknown} with unknown hours
@@ -228,9 +272,23 @@ export function MapView({ apiKey }: { apiKey: string }) {
           </p>
         )}
       </div>
-      <Drawing map={map} zoom={view.zoom} onToolActive={setToolActive} onOpenChange={onDrawingOpen} />
+      <Drawing
+        map={map}
+        zoom={view.zoom}
+        onToolActive={setToolActive}
+        onOpenChange={onDrawingOpen}
+        update={suggestFor}
+        onUpdateDone={onUpdateDone}
+      />
       {selection && !drawingOpen && (
-        <RouteDrawer selection={selection} onSelect={openRoute} onClose={closeDrawer} />
+        <RouteDrawer
+          selection={selection}
+          onSelect={openRoute}
+          onClose={closeDrawer}
+          viewingId={viewingId}
+          onView={setViewingId}
+          onSuggestUpdate={setSuggestFor}
+        />
       )}
       {openRankId && (
         <RankDialog

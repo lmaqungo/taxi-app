@@ -6,6 +6,8 @@ export const E2E_DOMAIN = '@e2e.invalid';
 export const ORIGIN = 'http://localhost:5173';
 /** The signed-in session of the run's user (e2e/setup.ts). Git-ignored. */
 export const AUTH_STATE = 'playwright/.auth/user.json';
+/** The signed-in session of a second user, who votes on the first user's routes (e2e/setup.ts). Git-ignored. */
+export const VOTER_STATE = 'playwright/.auth/voter.json';
 /** The rank and routes e2e/setup.ts made for the browse tests. Git-ignored. */
 export const BROWSE_FIXTURE = 'playwright/.auth/browse.json';
 

@@ -1,17 +1,23 @@
-// Reading routes: names (§4), the detail drawer (§6) and search (§8). Part of the `geo`
+// Reading routes: names (§4), the detail drawer with its versions and votes (§6) and search (§8). Part of the `geo`
 // module. Route names are built in TypeScript (`routeName` in @taxi/shared) from the
 // parts these queries select, so the naming rule lives in one place.
 import {
   SEARCH_LIMIT,
   endpointName,
   routeName,
+  routeStatus,
   type EndpointParts,
   type LngLat,
   type Rank,
   type RouteDetail,
   type RouteHit,
+  type SubmissionDetail,
+  type SubmissionResponse,
+  type SubmissionView,
+  type VoteValue,
 } from '@taxi/shared';
 import type { Queryable } from './index.ts';
+import { NET_OF, ROUND_SCORE_OF } from './votes.ts';
 
 /** Coordinates rounded to 6 decimals (about 0.1 m), as in the viewport responses. */
 export const PRECISION = 6;
@@ -61,43 +67,43 @@ export function nameOf(r: NameRow): string {
 /** A database time ("05:30:00") as "HH:MM"; null stays null. */
 export const hhmm = (t: string | null): string | null => (t === null ? null : t.slice(0, 5));
 
-/**
- * The detail drawer (§6): a route's current submission, or null when the route doesn't
- * exist or its current submission is soft-deleted (rule 17).
- */
-export async function routeById(db: Queryable, routeId: string): Promise<RouteDetail | null> {
-  const { rows } = await db.query<
-    NameRow & {
-      route_id: string;
-      submission_id: string;
-      origin_rank_id: string | null;
-      destination_rank_id: string | null;
-      nickname: string | null;
-      operating_start: string | null;
-      operating_end: string | null;
-      operating_note: string | null;
-      fare_cents: number | null;
-      fare_reported_at: Date | null;
-      updated_at: Date;
-      geometry: RouteDetail['geometry'];
-      bbox: RouteDetail['bbox'];
-    }
-  >(
-    `SELECT s.route_id, s.id AS submission_id, s.origin_rank_id, s.destination_rank_id, ${NAME_PARTS},
-            s.nickname, s.operating_start::text, s.operating_end::text, s.operating_note,
-            s.fare_cents, s.fare_reported_at, ${UPDATED_AT} AS updated_at,
-            ST_AsGeoJSON(s.geometry, ${PRECISION})::json AS geometry,
-            json_build_array(ST_XMin(s.geometry), ST_YMin(s.geometry), ST_XMax(s.geometry), ST_YMax(s.geometry)) AS bbox
-     FROM submission s ${END_RANKS_JOIN}
-     WHERE s.route_id = $1 AND s.state = 'current' AND s.deleted_at IS NULL`,
-    [routeId],
-  );
-  const row = rows[0];
-  if (!row) return null;
+/** The columns of a submission `s` as the drawer shows it. Needs END_RANKS_JOIN and `author`. */
+const VIEW_COLUMNS = `
+  s.id AS submission_id, s.route_id, s.state, s.author_id, author.name AS author_name, s.created_at,
+  s.origin_rank_id, s.destination_rank_id, ${NAME_PARTS},
+  s.nickname, s.operating_start::text, s.operating_end::text, s.operating_note,
+  s.fare_cents, s.fare_reported_at,
+  ST_AsGeoJSON(s.geometry, ${PRECISION})::json AS geometry,
+  json_build_array(ST_XMin(s.geometry), ST_YMin(s.geometry), ST_XMax(s.geometry), ST_YMax(s.geometry)) AS bbox`;
+
+const VIEW_FROM = `submission s JOIN "user" author ON author.id = s.author_id ${END_RANKS_JOIN}`;
+
+type ViewRow = NameRow & {
+  submission_id: string;
+  route_id: string;
+  state: SubmissionView['state'];
+  author_id: string;
+  author_name: string;
+  created_at: Date;
+  origin_rank_id: string | null;
+  destination_rank_id: string | null;
+  nickname: string | null;
+  operating_start: string | null;
+  operating_end: string | null;
+  operating_note: string | null;
+  fare_cents: number | null;
+  fare_reported_at: Date | null;
+  geometry: SubmissionView['geometry'];
+  bbox: SubmissionView['bbox'];
+};
+
+function toView(row: ViewRow): SubmissionView {
   const [origin, destination] = ends(row);
   return {
-    routeId: row.route_id,
     submissionId: row.submission_id,
+    state: row.state,
+    authorName: row.author_name,
+    createdAt: row.created_at.toISOString(),
     name: routeName(origin, destination),
     origin: { name: endpointName(origin, 'origin'), rankId: row.origin_rank_id },
     destination: { name: endpointName(destination, 'destination'), rankId: row.destination_rank_id },
@@ -107,10 +113,89 @@ export async function routeById(db: Queryable, routeId: string): Promise<RouteDe
     operatingNote: row.operating_note,
     fareCents: row.fare_cents,
     fareReportedAt: row.fare_reported_at?.toISOString() ?? null,
-    updatedAt: row.updated_at.toISOString(),
     geometry: row.geometry,
     bbox: row.bbox,
   };
+}
+
+/**
+ * The detail drawer (§6): a route's current submission and, while a review round is open,
+ * its pending updates, each with its scores and the caller's vote; and the version history,
+ * newest first. `userId` is the signed-in caller, or null. Null when the route doesn't exist
+ * or its current submission is soft-deleted (rule 17). Due rounds are closed by the caller
+ * first (§7.4.7).
+ */
+export async function routeById(db: Queryable, routeId: string, userId: string | null): Promise<RouteDetail | null> {
+  const { rows } = await db.query<
+    ViewRow & {
+      net: number;
+      round_score: number | null;
+      my_vote: VoteValue | null;
+      updated_at: Date;
+      round_started_at: Date | null;
+      round_ends_at: Date | null;
+    }
+  >(
+    `SELECT ${VIEW_COLUMNS}, ${NET_OF('s')} AS net, ${ROUND_SCORE_OF('s', 'r')} AS round_score,
+            (SELECT v.value FROM vote v WHERE v.submission_id = s.id AND v.user_id = $2)::int AS my_vote,
+            ${UPDATED_AT} AS updated_at, r.round_started_at, r.round_ends_at
+     FROM route r JOIN ${VIEW_FROM} ON s.route_id = r.id
+     WHERE r.id = $1 AND s.state IN ('current', 'pending') AND s.deleted_at IS NULL
+     ORDER BY s.state, s.created_at, s.id`,
+    [routeId, userId],
+  );
+  const currentRow = rows.find((r) => r.state === 'current');
+  if (!currentRow) return null;
+
+  const detail = (row: (typeof rows)[number]): SubmissionDetail => ({
+    ...toView(row),
+    net: row.net,
+    roundScore: row.round_score,
+    myVote: row.my_vote,
+    mine: userId !== null && row.author_id === userId,
+  });
+  const current = detail(currentRow);
+  const pending = rows.filter((r) => r.state === 'pending').map(detail);
+  const round =
+    currentRow.round_started_at && currentRow.round_ends_at
+      ? { startedAt: currentRow.round_started_at.toISOString(), endsAt: currentRow.round_ends_at.toISOString() }
+      : null;
+
+  const history = await db.query<{ submission_id: string; author_name: string; created_at: Date; replaced_at: Date }>(
+    `SELECT s.id AS submission_id, author.name AS author_name, s.created_at, s.replaced_at
+     FROM submission s JOIN "user" author ON author.id = s.author_id
+     WHERE s.route_id = $1 AND s.state = 'history' AND s.deleted_at IS NULL
+     ORDER BY s.replaced_at DESC, s.id`,
+    [routeId],
+  );
+
+  return {
+    routeId,
+    name: current.name,
+    status: routeStatus({ net: current.net, roundScores: round ? [current, ...pending].map((s) => s.roundScore ?? 0) : null }),
+    updatedAt: currentRow.updated_at.toISOString(),
+    round,
+    current,
+    pending,
+    history: history.rows.map((h) => ({
+      submissionId: h.submission_id,
+      authorName: h.author_name,
+      createdAt: h.created_at.toISOString(),
+      replacedAt: h.replaced_at.toISOString(),
+    })),
+  };
+}
+
+/**
+ * One submission that isn't soft-deleted, to preview from the drawer (§6): mostly a
+ * version-history entry (rule 8). Null when it doesn't exist or is deleted.
+ */
+export async function submissionById(db: Queryable, submissionId: string): Promise<SubmissionResponse | null> {
+  const { rows } = await db.query<ViewRow>(`SELECT ${VIEW_COLUMNS} FROM ${VIEW_FROM} WHERE s.id = $1 AND s.deleted_at IS NULL`, [
+    submissionId,
+  ]);
+  const row = rows[0];
+  return row ? { ...toView(row), routeId: row.route_id } : null;
 }
 
 /** The routes whose current submission (not deleted) starts or ends at a rank, by name (§6). */

@@ -1,22 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import { request } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { AUTH_STATE, BROWSE_FIXTURE, E2E_DOMAIN, ORIGIN, type BrowseFixture } from './helpers.ts';
+import { AUTH_STATE, BROWSE_FIXTURE, E2E_DOMAIN, ORIGIN, VOTER_STATE, type BrowseFixture } from './helpers.ts';
 import { BROWSE } from './places.ts';
 
-/**
- * Signs up one fresh user per run and saves its session for every test (sign-ups are
- * limited to 5 a minute per IP, spec §9). e2e/teardown.ts deletes it.
- */
-export default async function setup(): Promise<void> {
+/** Signs up a fresh e2e user in a new request context, signed in. */
+async function signUp() {
   const ctx = await request.newContext({ baseURL: ORIGIN, extraHTTPHeaders: { Origin: ORIGIN } });
   const res = await ctx.post('/api/auth/sign-up/email', {
     data: { name: `E2E ${randomUUID().slice(0, 12)}`, email: `${randomUUID()}${E2E_DOMAIN}`, password: 'correct horse battery' },
   });
   if (!res.ok()) throw new Error(`e2e sign-up failed: HTTP ${res.status()} ${await res.text()}`);
+  return ctx;
+}
+
+/**
+ * Signs up two fresh users per run and saves their sessions: the one every test runs as,
+ * and a voter, who votes on the first one's routes (rule 16: nobody votes on their own).
+ * Sign-ups are limited to 5 a minute per IP (spec §9). e2e/teardown.ts deletes them.
+ */
+export default async function setup(): Promise<void> {
+  const ctx = await signUp();
   await ctx.storageState({ path: AUTH_STATE });
   writeFileSync(BROWSE_FIXTURE, JSON.stringify(await createBrowseFixture(ctx)));
   await ctx.dispose();
+  const voter = await signUp();
+  await voter.storageState({ path: VOTER_STATE });
+  await voter.dispose();
 }
 
 /** "HH:MM" SAST, `hours` from now. */

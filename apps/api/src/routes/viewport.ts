@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type pg from 'pg';
 import { ViewportQuerySchema } from '@taxi/shared';
+import { closeDueRounds } from '../geo/rounds.ts';
 import { ranksInBbox, routesInBbox } from '../geo/viewport.ts';
 import { parseInput } from '../http.ts';
 
@@ -10,6 +11,9 @@ export function viewportRouter(pool: pg.Pool): Router {
 
   router.get('/routes', async (req, res) => {
     const { bbox } = parseInput(ViewportQuerySchema, req.query);
+    // A due review round closes before its route is read (§7.4.7). Usually none is due:
+    // one look at the round_ends_at index.
+    await closeDueRounds(pool, new Date());
     res.set('Cache-Control', 'no-store').json(await routesInBbox(pool, bbox));
   });
 

@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
-import { UPDATED_WITHIN_DAYS, type UpdatedWithinDays } from '@taxi/shared';
+import { ROUTE_STATUSES, UPDATED_WITHIN_DAYS, type RouteStatus, type UpdatedWithinDays } from '@taxi/shared';
 import { parseRands } from '../drawing/format.ts';
 import { formatRand } from '../routes/format.ts';
 import { ALERT, FIELD, PRIMARY, SECONDARY } from '../ui/classes.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { clearPanel, type FilterState } from './filterState.ts';
+import { clearPanel, withStatus, type FilterState } from './filterState.ts';
 import { RankPicker } from './RankPicker.tsx';
 
 interface Props {
@@ -13,10 +13,16 @@ interface Props {
   onClose: () => void;
 }
 
+const STATUS_LABELS: Record<RouteStatus, string> = {
+  confirmed: 'Confirmed: enough votes say it is right',
+  contested: 'Contested: versions are close in a review',
+  new: 'New: few votes yet',
+};
+
 /**
- * The route filters (spec §8): destination rank, operating now, maximum fare, and updated
- * in the last 30 or 90 days. Each change applies to the map at once. Status and "hide new
- * routes" need votes and arrive in M7.
+ * The route filters (spec §8): destination rank, operating now, maximum fare, updated in
+ * the last 30 or 90 days, and status. Each change applies to the map at once. Unticking
+ * "New" is the same as "Hide new routes" under the search box.
  */
 export function FilterPanel({ filters, onChange, onClose }: Props) {
   const ids = useId();
@@ -75,6 +81,21 @@ export function FilterPanel({ filters, onChange, onClose }: Props) {
           value={filters.destinationRank}
           onChange={(destinationRank) => onChange({ ...filters, destinationRank })}
         />
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-bold">Status</legend>
+          {ROUTE_STATUSES.map((status) => (
+            <label key={status} className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={filters.statuses.includes(status)}
+                onChange={(e) => onChange(withStatus(filters, status, e.target.checked))}
+                className="size-5 accent-flag-green"
+              />
+              {STATUS_LABELS[status]}
+            </label>
+          ))}
+        </fieldset>
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 font-bold">Updated</legend>

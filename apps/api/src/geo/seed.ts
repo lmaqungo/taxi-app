@@ -120,9 +120,13 @@ export async function insertSyntheticRoutes(
   return routeIds;
 }
 
-/** Bench only: deletes routes made by `insertSyntheticRoutes`, with their submissions. */
+/** Deletes routes with their submissions and votes: bench routes, test routes and e2e cleanup. Not for user data. */
 export async function deleteRoutes(db: Queryable, routeIds: string[]): Promise<void> {
   await db.query('UPDATE route SET current_submission_id = NULL WHERE id = ANY($1::uuid[])', [routeIds]);
+  await db.query(
+    'DELETE FROM vote WHERE submission_id IN (SELECT id FROM submission WHERE route_id = ANY($1::uuid[]))',
+    [routeIds],
+  );
   await db.query('DELETE FROM submission WHERE route_id = ANY($1::uuid[])', [routeIds]);
   await db.query('DELETE FROM route WHERE id = ANY($1::uuid[])', [routeIds]);
 }
