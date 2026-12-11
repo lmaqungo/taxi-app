@@ -1,4 +1,6 @@
 import {
+  CreatedRouteSchema,
+  LegsResponseSchema,
   NearbyRanksResponseSchema,
   RankDetailSchema,
   RankNearbyErrorSchema,
@@ -9,6 +11,9 @@ import {
   formatLngLat,
   type Bbox,
   type CreateRank,
+  type CreateRoute,
+  type CreatedRoute,
+  type Leg,
   type LngLat,
   type NearbyRank,
   type Rank,
@@ -108,4 +113,43 @@ export async function deleteRank(rankId: string, fetchImpl: typeof fetch = fetch
   const refused = changeRefusal(res.status, await res.json().catch(() => null));
   if (refused) return refused;
   throw new Error(`/api/ranks/:rankId failed: HTTP ${res.status}`);
+}
+
+export type LegsResult =
+  | { kind: 'legs'; runs: Leg[][] }
+  /** Refused, with a message for the user (not covered, signed out). */
+  | { kind: 'refused'; message: string };
+
+/** POST /api/legs: the street path of each run of points (§7.1.6). Throws on network errors and unexpected responses. */
+export async function fetchLegs(runs: LngLat[][], signal?: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<LegsResult> {
+  const res = await fetchImpl('/api/legs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ runs }),
+    signal: signal ?? null,
+  });
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok) return { kind: 'legs', runs: LegsResponseSchema.parse(json).runs };
+  if (res.status === 401) return { kind: 'refused', message: 'Log in again to draw a route.' };
+  if (res.status === 422) return { kind: 'refused', message: errorMessage(json) ?? 'These dots could not be routed.' };
+  throw new Error(`/api/legs failed: HTTP ${res.status}`);
+}
+
+export type CreateRouteResult = { kind: 'created'; route: CreatedRoute } | { kind: 'refused'; message: string };
+
+/** POST /api/routes: save a new route (§7.1.9). Throws only on network errors and unexpected responses. */
+export async function createRoute(body: CreateRoute, fetchImpl: typeof fetch = fetch): Promise<CreateRouteResult> {
+  const res = await fetchImpl('/api/routes', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json: unknown = await res.json().catch(() => null);
+  if (res.status === 201) return { kind: 'created', route: CreatedRouteSchema.parse(json) };
+  if (res.status === 401) return { kind: 'refused', message: 'Log in again to add a route.' };
+  if (res.status === 400) return { kind: 'refused', message: 'Check the details and try again.' };
+  if (res.status === 422 || res.status === 429) {
+    return { kind: 'refused', message: errorMessage(json) ?? 'The route could not be added.' };
+  }
+  throw new Error(`/api/routes failed: HTTP ${res.status}`);
 }

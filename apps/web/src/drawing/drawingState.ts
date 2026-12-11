@@ -1,11 +1,12 @@
-// State of the drawing toolbar (spec §7.1). M4 has the Create rank tool (§7.5); M5 adds
-// Add dots (ported from the spike's `nodes.ts`), undo, legs and confirm.
+// Which drawing tool is in use (spec §7.1), and the rank being created (§7.5). The dots of
+// the route being drawn are in `dots.ts`.
 import type { LngLat } from '@taxi/shared';
 
-export type Tool = 'rank';
+/** 'rank': the next tap places a new rank. 'dots': taps add, insert and delete dots (§7.2). */
+export type Tool = 'rank' | 'dots';
 
 export interface DrawingState {
-  /** The tool in use: with 'rank', the next tap on the map is where the new rank goes. */
+  /** The tool in use, or null: then taps on rank markers open the rank dialog (§7.6). */
   tool: Tool | null;
   /** Where the rank being created goes, while its prompt or name dialog is open. */
   draftRank: LngLat | null;

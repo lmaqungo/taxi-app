@@ -15,4 +15,6 @@
   --color-flag-green: #007a4d;
   --color-flag-gold: #ffb612;
   --color-route-blue: #002395;
+  --color-leg-detour: #f28c28;
+  --color-leg-no-path: #d62828;
 }

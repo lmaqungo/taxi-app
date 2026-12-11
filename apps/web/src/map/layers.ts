@@ -9,6 +9,11 @@ export const ROUTES_SOURCE = 'routes';
 export const RANKS_SOURCE = 'ranks';
 /** An invisible circle around each rank marker: a tap target larger than the marker (§7.6). */
 export const RANKS_HIT_LAYER = 'ranks-hit';
+/** The legs of the route being drawn (§7.1.6), and the straight dashed lines of no-path legs. */
+export const LEGS_SOURCE = 'draft-legs';
+export const NO_PATH_SOURCE = 'draft-no-path';
+/** Layers a tap on a leg is tested against (to insert a dot, §7.2). Features carry `leg`, the leg's index. */
+export const LEG_LAYERS = ['draft-legs-line', 'draft-legs-no-path'];
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -56,6 +61,34 @@ export function addMapLayers(map: MlMap): void {
     },
     firstLabel,
   );
+
+  // The route being drawn sits on top of everything but the rank markers, which stay tappable.
+  map.addSource(LEGS_SOURCE, { type: 'geojson', data: EMPTY });
+  map.addSource(NO_PATH_SOURCE, { type: 'geojson', data: EMPTY });
+  map.addLayer({
+    id: 'draft-legs-casing',
+    type: 'line',
+    source: LEGS_SOURCE,
+    layout: round,
+    paint: { 'line-color': COLORS.flagBlack, 'line-width': byZoom(12, 6, 18, 12) },
+  });
+  map.addLayer({
+    id: 'draft-legs-line',
+    type: 'line',
+    source: LEGS_SOURCE,
+    layout: round,
+    paint: {
+      'line-color': ['match', ['get', 'status'], 'detour', COLORS.legDetour, COLORS.routeBlue],
+      'line-width': byZoom(12, 3, 18, 8),
+    },
+  });
+  map.addLayer({
+    id: 'draft-legs-no-path',
+    type: 'line',
+    source: NO_PATH_SOURCE,
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: { 'line-color': COLORS.legNoPath, 'line-width': byZoom(12, 3, 18, 6), 'line-dasharray': [2, 1.5] },
+  });
 
   map.addSource(RANKS_SOURCE, { type: 'geojson', data: EMPTY });
   map.addLayer({

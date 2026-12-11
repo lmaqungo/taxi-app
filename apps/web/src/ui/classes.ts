@@ -6,6 +6,9 @@ const FOCUS = 'focus-visible:outline-3 focus-visible:outline-offset-2';
 /** A white button with a hard shadow, for the map's corners. */
 export const BUTTON = `pointer-events-auto border-2 border-flag-black bg-flag-white px-4 py-2 font-bold text-flag-black shadow-[3px_3px_0_0_var(--color-flag-black)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:shadow-none ${FOCUS} focus-visible:outline-flag-green`;
 
+/** The main action of a toolbar: BUTTON's shape, in green. */
+export const BUTTON_PRIMARY = `pointer-events-auto border-2 border-flag-black bg-flag-green px-4 py-2 font-bold text-flag-white shadow-[3px_3px_0_0_var(--color-flag-black)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:bg-flag-white disabled:text-flag-black disabled:opacity-50 disabled:shadow-none ${FOCUS} focus-visible:outline-flag-black`;
+
 /** The main action of a form or dialog. */
 export const PRIMARY = `w-full border-2 border-flag-black bg-flag-green px-4 py-3 font-bold text-flag-white shadow-[4px_4px_0_0_var(--color-flag-black)] active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-60 ${FOCUS} focus-visible:outline-flag-black`;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bbox } from '@taxi/shared';
-import { createRank, deleteRank, fetchNearbyRanks, fetchRank, fetchRanks, fetchRoutes, renameRank } from './api.ts';
+import { createRank, createRoute, deleteRank, fetchLegs, fetchNearbyRanks, fetchRank, fetchRanks, fetchRoutes, renameRank } from './api.ts';
 
 const BBOX: Bbox = [27.9, -26.1, 28.05, -25.95];
 const ID = '5eed0002-0000-4000-8000-000000000001';
@@ -150,5 +150,52 @@ describe('renameRank and deleteRank', () => {
       kind: 'refused',
       message: 'This rank is no longer on the map.',
     });
+  });
+});
+
+describe('fetchLegs', () => {
+  const leg = {
+    from: [28.0435, -26.20455],
+    to: [28.046, -26.20424],
+    fromStreet: 'Albertina Sisulu Road',
+    toStreet: 'Albertina Sisulu Road',
+    status: 'ok',
+    lengthM: 252.1,
+    straightM: 251.6,
+    geometry: { type: 'LineString', coordinates: [[28.0435, -26.20455], [28.046, -26.20424]] },
+  };
+  const runs: [number, number][][] = [[[28.0435, -26.20455], [28.046, -26.20424]]];
+
+  it('returns the parsed legs', async () => {
+    await expect(fetchLegs(runs, undefined, stubFetch(200, { runs: [[leg]] }))).resolves.toEqual({ kind: 'legs', runs: [[leg]] });
+  });
+
+  it('passes on the server\'s refusal', async () => {
+    await expect(fetchLegs(runs, undefined, stubFetch(422, { error: "This area isn't covered yet." }))).resolves.toEqual({
+      kind: 'refused',
+      message: "This area isn't covered yet.",
+    });
+  });
+
+  it('fails on other errors', async () => {
+    await expect(fetchLegs(runs, undefined, stubFetch(500, { error: 'internal error' }))).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('createRoute', () => {
+  const body = { points: [{ at: [28.0435, -26.20455] as [number, number] }, { at: [28.046, -26.20424] as [number, number] }] };
+
+  it('returns the new route', async () => {
+    const created = { routeId: ID, submissionId: ID };
+    await expect(createRoute(body, stubFetch(201, created))).resolves.toEqual({ kind: 'created', route: created });
+  });
+
+  it.each([
+    [422, { error: 'The start and the end must be at least 50 m apart.' }, 'The start and the end must be at least 50 m apart.'],
+    [429, { error: 'You can add up to 10 routes a day. Try again tomorrow.' }, 'You can add up to 10 routes a day. Try again tomorrow.'],
+    [401, {}, 'Log in again to add a route.'],
+    [400, { error: 'invalid input' }, 'Check the details and try again.'],
+  ])('turns HTTP %i into a message', async (status, json, message) => {
+    await expect(createRoute(body, stubFetch(status, json))).resolves.toEqual({ kind: 'refused', message });
   });
 });

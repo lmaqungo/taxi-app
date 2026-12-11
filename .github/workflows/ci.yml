@@ -53,3 +53,10 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @taxi/web exec playwright install --with-deps chromium
+
+      # Starts the api and Vite itself; the map style is stubbed, so no MapTiler key is needed.
+      - name: End-to-end tests
+        run: pnpm e2e
