@@ -12,6 +12,7 @@ import {
   type NearbyRanksResponse,
 } from '@taxi/shared';
 import type { Auth } from '../auth.ts';
+import { dayAgo } from '../daily.ts';
 import type { PrismaClient } from '../generated/prisma/client.ts';
 import { insertRank, rankById, ranksNear } from '../geo/ranks.ts';
 import { HttpError, parseInput } from '../http.ts';
@@ -19,9 +20,6 @@ import { requireUser, sessionUser } from '../session.ts';
 
 /** Most ranks GET /api/ranks/nearby and the rule 4 conflict list. */
 const NEARBY_LIMIT = 5;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const dayAgo = () => new Date(Date.now() - DAY_MS);
 
 type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 

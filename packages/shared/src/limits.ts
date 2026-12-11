@@ -4,8 +4,34 @@
 /** Fare sanity cap: R500, in integer cents (rule 13). */
 export const FARE_MAX_CENTS = 50_000;
 
-/** Most dots one route may have (§7.2). */
+/** Most dots one route may have, the first and last included (§7.2 [S]). */
 export const MAX_DOTS = 300;
+
+/** Each leg's road search covers the box around its two points grown by this much (§7.3.2 [S]). */
+export const LEG_MARGIN_M = 300;
+
+/** A leg is a detour when its road is longer than this × the straight line… (§7.3.3 [S]) */
+export const DETOUR_RATIO = 1.4;
+
+/** …and also this many metres longer: short legs bend a lot (§7.3.3 [S]). */
+export const DETOUR_MIN_EXTRA_M = 100;
+
+/** Longest route the server accepts (§7.3.6 [S]). */
+export const MAX_ROUTE_M = 150_000;
+
+/** A route's origin and destination are at least this far apart (rule 1 [S]). */
+export const ENDPOINTS_MIN_APART_M = 50;
+
+/** Delay after a dot change before its legs are requested (§7.1.6 [S]). */
+export const LEGS_DEBOUNCE_MS = 150;
+
+/** New routes and route updates together, per user per 24 hours (§9 [S]). */
+export const SUBMISSIONS_PER_DAY = 10;
+
+/** Short free-text fields of a submission (§4 [S]). */
+export const ENDPOINT_LABEL_MAX = 60;
+export const NICKNAME_MAX = 60;
+export const OPERATING_NOTE_MAX = 200;
 
 /** Adding dots and placing a rank need at least this zoom (§7.1.3 [S]). */
 export const DRAW_MIN_ZOOM = 14;

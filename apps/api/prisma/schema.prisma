@@ -186,6 +186,9 @@ model Route {
 /// CHECK submission_fare_has_date: a fare always has fare_reported_at (rule 13).
 /// CHECK submission_ranks_differ: two rank endpoints are different ranks (rule 1).
 /// CHECK submission_replaced_iff_history: replaced_at is set exactly when state = 'history'.
+/// CHECK submission_origin_label_roadside, submission_destination_label_roadside: a rank end has no label.
+/// CHECK submission_origin_label_length, submission_destination_label_length: 1–60 characters.
+/// CHECK submission_endpoints_apart: origin and destination are at least 50 m apart (rule 1).
 /// Operating times are deliberately unchecked: end < start means overnight (rule 12).
 model Submission {
   id                String                                    @id @default(uuid(7)) @db.Uuid
@@ -197,6 +200,9 @@ model Submission {
   destination       Unsupported("geometry(Point, 4326)")
   originRankId      String?                                   @map("origin_rank_id") @db.Uuid
   destinationRankId String?                                   @map("destination_rank_id") @db.Uuid
+  /// The user's name for a roadside end; null for a rank end, or to use the nearest street (§4).
+  originLabel       String?                                   @map("origin_label")
+  destinationLabel  String?                                   @map("destination_label")
   /// The server-computed street path, origin to destination.
   geometry          Unsupported("geometry(LineString, 4326)")
   /// The dots as tapped, in order; may be empty.

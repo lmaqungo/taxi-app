@@ -44,6 +44,16 @@ export async function ranksNear(db: Queryable, at: LngLat, radiusM: number, limi
   return rows.map((r) => ({ rankId: r.rank_id, name: r.name, location: r.location, distanceM: r.distance_m }));
 }
 
+/** The locations of the given ranks that exist and aren't soft-deleted. */
+export async function rankLocations(db: Queryable, rankIds: string[]): Promise<Map<string, LngLat>> {
+  const { rows } = await db.query<{ rank_id: string; location: LngLat }>(
+    `SELECT r.id AS rank_id, (ST_AsGeoJSON(r.location, ${PRECISION})::json -> 'coordinates') AS location
+     FROM rank r WHERE r.id = ANY($1::uuid[]) AND r.deleted_at IS NULL`,
+    [rankIds],
+  );
+  return new Map(rows.map((r) => [r.rank_id, r.location]));
+}
+
 /** Inserts a rank. Callers validate the name, coverage and rule 4 first. */
 export async function insertRank(
   db: Queryable,

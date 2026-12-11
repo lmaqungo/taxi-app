@@ -104,6 +104,42 @@ describe('rank endpoints (rule 1)', () => {
         insertTestSubmission(client, { routeId, authorId: author.id, originRankId: rankId, destinationRankId: rankId }),
       );
     }));
+
+  it('rejects an origin and destination closer than 50 m', () =>
+    inRollback(pool, async (client) => {
+      const routeId = await insertTestRoute(client);
+      // About 40 m apart along a line of latitude, then about 60 m.
+      await expectViolation(client, 'submission_endpoints_apart', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, origin: [28.0473, -26.2041], destination: [28.0477, -26.2041] }),
+      );
+      await insertTestSubmission(client, { routeId, authorId: author.id, origin: [28.0473, -26.2041], destination: [28.0479, -26.2041] });
+    }));
+});
+
+describe('endpoint labels (§4)', () => {
+  it('labels roadside ends only', () =>
+    inRollback(pool, async (client) => {
+      const rankId = await insertTestRank(client, { name: 'Test rank', location: [28.0473, -26.2041], createdById: author.id });
+      const routeId = await insertTestRoute(client);
+      await insertTestSubmission(client, { routeId, authorId: author.id, state: 'pending', originLabel: 'Corner shop', destinationLabel: 'Clinic' });
+      await expectViolation(client, 'submission_origin_label_roadside', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, state: 'pending', originRankId: rankId, originLabel: 'Corner shop' }),
+      );
+      await expectViolation(client, 'submission_destination_label_roadside', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, state: 'pending', destinationRankId: rankId, destinationLabel: 'Clinic' }),
+      );
+    }));
+
+  it.each(['', 'x'.repeat(61)])('rejects a label of %j', (label) =>
+    inRollback(pool, async (client) => {
+      const routeId = await insertTestRoute(client);
+      await expectViolation(client, 'submission_origin_label_length', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, originLabel: label }),
+      );
+      await expectViolation(client, 'submission_destination_label_length', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, destinationLabel: label }),
+      );
+    }));
 });
 
 describe('votes (rule 15)', () => {

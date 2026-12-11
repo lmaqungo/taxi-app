@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 import type { z } from 'zod';
 
 /** An error with an HTTP status, turned into a JSON response by `errorHandler`. */
@@ -21,6 +21,18 @@ export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.ou
   const result = schema.safeParse(input);
   if (!result.success) throw new HttpError(400, 'invalid input', result.error.issues);
   return result.data;
+}
+
+/**
+ * A signal that aborts when the client goes away before the response is sent, so
+ * expensive work (routing) can stop, in the database too.
+ */
+export function clientGone(res: Response): AbortSignal {
+  const ctl = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) ctl.abort();
+  });
+  return ctl.signal;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

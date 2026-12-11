@@ -10,6 +10,8 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "vitest run",
     "bench:viewport": "tsx bench/viewport.ts",
+    "bench:path": "tsx bench/path.ts",
+    "e2e:cleanup": "tsx scripts/e2e-cleanup.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate"

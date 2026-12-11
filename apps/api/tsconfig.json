@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "test", "bench", "prisma/seed.ts", "prisma.config.ts", "vitest.config.ts"]
+  "include": ["src", "test", "bench", "scripts", "prisma/seed.ts", "prisma.config.ts", "vitest.config.ts"]
 }

@@ -6,8 +6,10 @@ import { CLIENT_IP_HEADER, type Auth } from './auth.ts';
 import { dbHealth } from './geo/index.ts';
 import type { PrismaClient } from './generated/prisma/client.ts';
 import { errorHandler, notFound, sameOrigin } from './http.ts';
+import { legsRouter } from './routes/legs.ts';
 import { meRouter } from './routes/me.ts';
 import { ranksRouter } from './routes/ranks.ts';
+import { routesRouter } from './routes/routes.ts';
 import { viewportRouter } from './routes/viewport.ts';
 
 export interface AppDeps {
@@ -38,6 +40,8 @@ export function createApp({ pool, prisma, auth }: AppDeps): express.Express {
   });
   app.use('/api', ranksRouter(pool, prisma, auth));
   app.use('/api', viewportRouter(pool));
+  app.use('/api', legsRouter(pool, auth));
+  app.use('/api', routesRouter(pool, prisma, auth));
   app.use('/api', meRouter(auth));
 
   app.use(notFound);

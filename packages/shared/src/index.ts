@@ -5,3 +5,4 @@ export * from './auth.ts';
 export * from './coverage.ts';
 export * from './viewport.ts';
 export * from './ranks.ts';
+export * from './routes.ts';
