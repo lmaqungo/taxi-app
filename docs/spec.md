@@ -212,8 +212,9 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 ## 9. Accounts, abuse and moderation
 
 - **Better Auth**, with only email + password enabled in v1. Social providers are added later through configuration.
-- Email verification is required before launch. It may be skipped in local development [S].
-- **Rate limits [S]:** 10 submissions (new routes and route updates together) per user per day, 200 votes per user per day, 20 ranks per user per day, and a per-IP limit on auth endpoints.
+- Email verification is required before launch. It may be skipped in local development [S]. Email verification and password reset are built before launch, once an email provider is chosen (§14); v1 development runs without them.
+- **Display names** are public pseudonyms: 3–30 characters (letters, digits, spaces, `.` `_` `-`), no `@`, unique ignoring case [S]. The email is private and never shown to other users.
+- **Rate limits [S]:** 10 submissions (new routes and route updates together) per user per day, 200 votes per user per day, 20 ranks per user per day, and per IP on auth endpoints: 5 sign-in and 5 sign-up attempts per minute, 60 other auth requests per minute.
 - Any registered user can report a rank or submission. Admins review reports and soft-delete content.
 - No user location is stored. Map positions are only ever ones the user explicitly placed.
 
@@ -273,6 +274,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 1. Hosting provider (must support PostGIS and pgRouting).
 2. Licence for user-contributed route data.
 3. Whether a route's metadata (fare, times) should eventually live on the Route instead of on each submission.
+4. Email provider (for verification and password reset, needed before launch).
 
 ---
 
@@ -285,7 +287,7 @@ Work through these in order. The order was changed on 2026-12-11 so routes can b
 - [x] M0 — Spike: route input → path (2026-12-09)
 - [x] M1 — Scaffold (2026-12-10)
 - [x] M2 — Public map (2026-12-10)
-- [ ] M3 — Accounts
+- [x] M3 — Accounts (2026-12-11)
 - [ ] M4 — Ranks
 - [ ] M5 — Drawing + submission
 - [ ] M6 — Detail drawer + search/filter
@@ -311,6 +313,7 @@ Viewport route fetch, rendering in the Uber style (each Route's current submissi
 **M3 — Accounts**
 Better Auth with email + password, session handling, pseudonymous display names, auth rate limits.
 *Done when:* a user can sign up, log in, and log out; protected endpoints reject anonymous requests.
+*Outcome (2026-12-11):* met. Better Auth (email + password) stores users, sessions and accounts in Postgres through Prisma; `GET /api/me` is the first protected endpoint, and `requireUser` guards the ones to come. Display names are citext and unique ignoring case. Sessions store no IP address or user agent. The auth rate limits hold per IP, read from the socket address so a client can't spoof it, and the CSRF origin check is on in every environment. Email (verification, password reset) is deferred until a provider is chosen. `pnpm db:seed` adds a local dev account (`dev@seed.invalid`).
 
 **M4 — Ranks**
 Create rank, proximity prompt (rule 4).

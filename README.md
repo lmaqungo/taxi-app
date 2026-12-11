@@ -29,9 +29,9 @@ You need Node 24, pnpm and Docker Desktop. On Windows, run the commands from Pow
 ```powershell
 pnpm dev
 ```
-This creates `.env` from `.env.example` if needed, starts the database (port 5434), applies migrations, loads the seed data, and runs the api (port 3000) and the web app (http://localhost:5173).
+This creates `.env` from `.env.example` if needed (adding any missing keys and a random `BETTER_AUTH_SECRET`), starts the database (port 5434), applies migrations, loads the seed data, and runs the api (port 3000) and the web app (http://localhost:5173).
 
-`pnpm db:seed` loads the seed data on its own: the three real routes recorded in M0 (north-west Johannesburg) and their ranks. It is safe to run again.
+`pnpm db:seed` loads the seed data on its own: the three real routes recorded in M0 (north-west Johannesburg) and their ranks, plus a local dev account to log in with (email `dev@seed.invalid`; the password is `DEV_ACCOUNT` in `apps/api/src/seed.ts`). It is safe to run again.
 
 ## Checks
 ```powershell

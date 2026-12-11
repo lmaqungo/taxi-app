@@ -21,9 +21,10 @@ pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf
 - `pnpm roads:import`: import OSM roads into the `roads` schema (`BBOX`, `PBF`, `RECLIP` settings; Gauteng by default). Needs the WSL memory cap raised to 6 GB while it runs
 - `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`. The api tests need the database up, migrated and imported.
 - `pnpm db:migrate`: apply migrations. New migration: `pnpm --filter @taxi/api exec prisma migrate dev --create-only --name <name>`, add any CHECKs by hand, then `prisma migrate dev`.
-- `pnpm db:seed`: load the seed data (`apps/api/prisma/seed/routes.json`: the M0 routes r1–r3 and their ranks). Idempotent.
+- `pnpm db:seed`: load the seed data (`apps/api/prisma/seed/routes.json`: the M0 routes r1–r3 and their ranks) and a local dev account (`DEV_ACCOUNT` in `apps/api/src/seed.ts`). Idempotent.
 - `pnpm --filter @taxi/api bench:viewport`: viewport fetch latency with 100 synthetic routes (not on CI).
 - The web app needs `VITE_MAPTILER_KEY` in `apps/web/.env.local` (git-ignored; see `apps/web/.env.example`).
+- `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` live in the root `.env`; `scripts/ensure-env.mjs` (run by `pnpm dev`) adds missing keys and generates the secret.
 - TypeScript stays on ~6.0 until typescript-eslint supports TS 7.
 
 ## Geo rules
@@ -43,6 +44,7 @@ pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf
 
 ## Conventions
 - Validate every API input with the zod schemas from `packages/shared`.
+- Protected endpoints use `requireUser(auth)` and read the user with `sessionUser(res)` (`apps/api/src/session.ts`). Never return another user's email; display names are the only public identity.
 - No user location is ever stored.
 - Keep the OSM attribution visible on the map.
 - Style all UI with Tailwind utility classes. `apps/web/src/index.css` holds only the Tailwind entry, `@theme` tokens and third-party CSS layer imports. No other CSS files or inline style objects, except values MapLibre needs as paint properties (`apps/web/src/theme.ts`, kept in step with `@theme`).
