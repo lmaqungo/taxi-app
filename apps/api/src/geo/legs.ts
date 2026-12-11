@@ -37,6 +37,11 @@ export class Aborted extends Error {
  * Runs `fn` in a read-only transaction on its own pool connection. If `signal` aborts
  * while the query runs, the query is cancelled in the database too (FINDINGS: the spike let
  * abandoned work run on). Timing starts once the connection is acquired.
+ *
+ * A cancel names the connection's backend, not a query, and travels on another connection,
+ * so it can land after this work has finished. A connection that was sent one is therefore
+ * closed, never handed back to the pool, or the late cancel would stop the next request's
+ * query on it.
  */
 export async function withRouting<T>(
   pool: pg.Pool,
@@ -46,10 +51,10 @@ export async function withRouting<T>(
   const queued = performance.now();
   const client = await pool.connect();
   const started = performance.now();
-  let cancelled = false;
+  // Set from the abort listener; a holder, so TypeScript doesn't narrow it to its first value.
+  const cancel: { sent: Promise<unknown> | null } = { sent: null };
   const onAbort = (pid: number) => () => {
-    cancelled = true;
-    pool.query('SELECT pg_cancel_backend($1)', [pid]).catch(() => undefined);
+    cancel.sent = pool.query('SELECT pg_cancel_backend($1)', [pid]).catch(() => undefined);
   };
   let listener: (() => void) | undefined;
   try {
@@ -64,11 +69,13 @@ export async function withRouting<T>(
     return { result, timing: { queueMs: started - queued, computeMs: performance.now() - started } };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);
-    if (cancelled || signal?.aborted) throw new Aborted();
+    if (cancel.sent || signal?.aborted) throw new Aborted();
     throw err;
   } finally {
     if (listener) signal?.removeEventListener('abort', listener);
-    client.release();
+    if (cancel.sent) await cancel.sent;
+    // Passing `true` closes the connection instead of returning it to the pool.
+    client.release(cancel.sent !== null);
   }
 }
 

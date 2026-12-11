@@ -136,8 +136,26 @@ describe('cancelling abandoned work', () => {
     const started = performance.now();
     await expect(withRouting(pool, ctl.signal, (db) => db.query('SELECT pg_sleep(5)'))).rejects.toBeInstanceOf(Aborted);
     expect(performance.now() - started).toBeLessThan(2000);
-    // The connection went back to the pool in working order.
+    // The pool still works.
     expect((await pool.query<{ one: number }>('SELECT 1 AS one')).rows[0]!.one).toBe(1);
+  });
+
+  it("never hands a cancelled connection to the next request, so a late cancel can't stop its query", async () => {
+    // The client goes just as the work ends: the cancel may arrive after it finished.
+    const ctl = new AbortController();
+    let cancelledPid = 0;
+    await withRouting(pool, ctl.signal, async (db) => {
+      cancelledPid = (await db.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      ctl.abort();
+    }).catch((err: unknown) => {
+      if (!(err instanceof Aborted)) throw err;
+    });
+    const next = await withRouting(pool, undefined, async (db) => {
+      await db.query('SELECT pg_sleep(0.2)');
+      return (await db.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+    });
+    expect(cancelledPid).toBeGreaterThan(0);
+    expect(next.result).not.toBe(cancelledPid);
   });
 });
 
