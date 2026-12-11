@@ -5,6 +5,7 @@ import { Map as MlMap, NavigationControl, setWorkerUrl, type GeoJSONSource } fro
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useRef, useState } from 'react';
 import { ROUTES_MIN_ZOOM, type Bbox, type LngLat } from '@taxi/shared';
+import { AccountButton } from '../account/AccountButton.tsx';
 import { RANKS_SOURCE, ROUTES_SOURCE, addMapLayers } from './layers.ts';
 import { useMiddleDragPan } from './useMiddleDragPan.ts';
 import { useViewportData } from './useViewportData.ts';
@@ -81,7 +82,8 @@ export function MapView({ apiKey }: { apiKey: string }) {
   return (
     <div className="relative h-dvh w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0 [&.panning_canvas]:cursor-grabbing" />
-      <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3">
+      {/* On phones the notices sit below the account corner so they never overlap it. */}
+      <div className="pointer-events-none absolute inset-x-0 top-16 flex flex-col items-center gap-2 px-3 sm:top-3">
         {view.zoom < ROUTES_MIN_ZOOM && (
           <p className="border-2 border-flag-black bg-flag-white px-3 py-1 text-sm font-bold text-flag-black">
             Zoom in to see routes
@@ -92,6 +94,9 @@ export function MapView({ apiKey }: { apiKey: string }) {
             Couldn&apos;t load the map data. It will retry as you move the map.
           </p>
         )}
+      </div>
+      <div className="pointer-events-none absolute top-3 right-3">
+        <AccountButton />
       </div>
     </div>
   );
