@@ -6,3 +6,5 @@ export * from './coverage.ts';
 export * from './viewport.ts';
 export * from './ranks.ts';
 export * from './routes.ts';
+export * from './search.ts';
+export * from './filters.ts';

@@ -72,3 +72,17 @@ export const PASSWORD_MAX = 128;
 /** Per-IP auth rate limits (spec §9 [S]): sign-in and sign-up attempts, and all other auth requests. */
 export const AUTH_ATTEMPTS_PER_MINUTE = 5;
 export const AUTH_REQUESTS_PER_MINUTE = 60;
+
+/** Search (§8 [S]): queries from this many characters, at most this long. */
+export const SEARCH_MIN_CHARS = 2;
+export const SEARCH_MAX_CHARS = 100;
+
+/** Most results per group in search: places, ranks, routes (§8 [S]). */
+export const SEARCH_LIMIT = 5;
+
+/** Delay after typing stops before searching (§8 [S]). */
+export const SEARCH_DEBOUNCE_MS = 250;
+
+/** The "updated in the last …" filter choices, in days (§8). */
+export const UPDATED_WITHIN_DAYS = [30, 90] as const;
+export type UpdatedWithinDays = (typeof UPDATED_WITHIN_DAYS)[number];

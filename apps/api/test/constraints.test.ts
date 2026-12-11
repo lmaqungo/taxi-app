@@ -130,6 +130,18 @@ describe('endpoint labels (§4)', () => {
       );
     }));
 
+  it('gives rank ends no street (the rank names them)', () =>
+    inRollback(pool, async (client) => {
+      const routeId = await insertTestRoute(client);
+      const rankId = await insertTestRank(client, { name: 'Street test rank', location: [28.0473, -26.2041], createdById: author.id });
+      await expectViolation(client, 'submission_origin_street_roadside', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, state: 'pending', originRankId: rankId, originStreet: 'Bree Street' }),
+      );
+      await expectViolation(client, 'submission_destination_street_roadside', () =>
+        insertTestSubmission(client, { routeId, authorId: author.id, state: 'pending', destinationRankId: rankId, destinationStreet: 'Bree Street' }),
+      );
+    }));
+
   it.each(['', 'x'.repeat(61)])('rejects a label of %j', (label) =>
     inRollback(pool, async (client) => {
       const routeId = await insertTestRoute(client);

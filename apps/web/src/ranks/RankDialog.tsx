@@ -8,11 +8,19 @@ import { Dialog } from '../ui/Dialog.tsx';
 
 const routes = (n: number) => (n === 1 ? '1 route' : `${n} routes`);
 
+interface Props {
+  rankId: string;
+  onClose: () => void;
+  /** Opens a route's drawer (from the list of routes at this rank). */
+  onOpenRoute: (routeId: string) => void;
+}
+
 /**
  * The rank dialog (spec §6, §7.6), opened by tapping a rank marker with no drawing tool
- * active. Registered users can rename or delete the rank; M6 adds the routes that use it.
+ * active: the routes whose current version starts or ends here, and for registered users
+ * rename and delete.
  */
-export function RankDialog({ rankId, onClose }: { rankId: string; onClose: () => void }) {
+export function RankDialog({ rankId, onClose, onOpenRoute }: Props) {
   const rank = useQuery({
     queryKey: ['ranks', 'detail', rankId],
     queryFn: ({ signal }) => fetchRank(rankId, fetch, signal),
@@ -25,8 +33,29 @@ export function RankDialog({ rankId, onClose }: { rankId: string; onClose: () =>
       {rank.isPending && <p aria-live="polite">Loading…</p>}
       {rank.isError && <p className={ALERT}>Couldn&apos;t load this rank. Try again.</p>}
       {rank.data === null && <p>This rank is no longer on the map.</p>}
+      {rank.data && <RankRoutes rank={rank.data} onOpenRoute={onOpenRoute} />}
       {rank.data && <RankBody rank={rank.data} onClose={onClose} />}
     </Dialog>
+  );
+}
+
+function RankRoutes({ rank, onOpenRoute }: { rank: RankDetail; onOpenRoute: (routeId: string) => void }) {
+  if (rank.routes.length === 0) return <p>No routes start or end here yet.</p>;
+  return (
+    <section aria-labelledby={`routes-${rank.rankId}`} className="flex flex-col gap-2">
+      <h3 id={`routes-${rank.rankId}`} className="font-bold">
+        Routes from and to here
+      </h3>
+      <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto p-1">
+        {rank.routes.map((r) => (
+          <li key={r.routeId}>
+            <button type="button" onClick={() => onOpenRoute(r.routeId)} className={`${SECONDARY} text-left`}>
+              {r.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -72,8 +101,7 @@ function RankBody({ rank, onClose }: { rank: RankDetail; onClose: () => void }) 
   if (!session) {
     return (
       <>
-        <p>A taxi rank on the map.</p>
-        <p className="text-sm">Log in to rename or delete it.</p>
+        <p className="text-sm">Log in to rename or delete this rank.</p>
       </>
     );
   }

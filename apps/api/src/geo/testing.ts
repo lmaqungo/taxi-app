@@ -34,10 +34,17 @@ export interface TestSubmission {
   destinationRankId?: string | null;
   originLabel?: string | null;
   destinationLabel?: string | null;
+  originStreet?: string | null;
+  destinationStreet?: string | null;
+  nickname?: string | null;
+  operatingStart?: string | null;
+  operatingEnd?: string | null;
+  operatingNote?: string | null;
   fareCents?: number | null;
   fareReportedAt?: Date | null;
   replacedAt?: Date | null;
   deletedAt?: Date | null;
+  createdAt?: Date;
 }
 
 /** A straight two-point path from origin to destination, with no dots. */
@@ -47,11 +54,13 @@ export async function insertTestSubmission(db: Queryable, s: TestSubmission): Pr
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO submission (id, route_id, author_id, state, origin, destination, geometry, dots,
                              origin_rank_id, destination_rank_id, fare_cents, fare_reported_at, replaced_at, deleted_at,
-                             origin_label, destination_label)
+                             origin_label, destination_label, origin_street, destination_street,
+                             nickname, operating_start, operating_end, operating_note, created_at)
      VALUES (gen_random_uuid(), $1, $2, $3::submission_state, ${POINT('$4', '$5')}, ${POINT('$6', '$7')},
              ST_MakeLine(${POINT('$4', '$5')}, ${POINT('$6', '$7')}),
              ST_SetSRID('MULTIPOINT EMPTY'::geometry, 4326),
-             $8, $9, $10, $11, $12, $13, $14, $15)
+             $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::time, $20::time, $21,
+             coalesce($22::timestamptz, now()))
      RETURNING id`,
     [
       s.routeId,
@@ -69,6 +78,13 @@ export async function insertTestSubmission(db: Queryable, s: TestSubmission): Pr
       s.deletedAt ?? null,
       s.originLabel ?? null,
       s.destinationLabel ?? null,
+      s.originStreet ?? null,
+      s.destinationStreet ?? null,
+      s.nickname ?? null,
+      s.operatingStart ?? null,
+      s.operatingEnd ?? null,
+      s.operatingNote ?? null,
+      s.createdAt ?? null,
     ],
   );
   return rows[0]!.id;

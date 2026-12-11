@@ -71,8 +71,15 @@ export const RankNearbyErrorSchema = z.object({
 /** Path parameter of /api/ranks/:rankId. */
 export const RankParamsSchema = z.object({ rankId: z.uuid() });
 
-/** GET /api/ranks/:rankId: the rank dialog (§6, §7.6). `routeCount` counts submissions (not deleted) that start or end at it. */
-export const RankDetailSchema = RankSchema.extend({ routeCount: z.number().int().nonnegative() });
+/**
+ * GET /api/ranks/:rankId: the rank dialog (§6, §7.6). `routeCount` counts routes with a
+ * submission (not deleted, any state) that starts or ends at it: rule 4 refuses deleting
+ * those. `routes` lists the routes whose current submission starts or ends there (§6).
+ */
+export const RankDetailSchema = RankSchema.extend({
+  routeCount: z.number().int().nonnegative(),
+  routes: z.array(z.object({ routeId: z.uuid(), name: z.string() })),
+});
 export type RankDetail = z.infer<typeof RankDetailSchema>;
 
 /** Body of PATCH /api/ranks/:rankId (§7.6). */

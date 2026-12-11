@@ -6,6 +6,19 @@ export const E2E_DOMAIN = '@e2e.invalid';
 export const ORIGIN = 'http://localhost:5173';
 /** The signed-in session of the run's user (e2e/setup.ts). Git-ignored. */
 export const AUTH_STATE = 'playwright/.auth/user.json';
+/** The rank and routes e2e/setup.ts made for the browse tests. Git-ignored. */
+export const BROWSE_FIXTURE = 'playwright/.auth/browse.json';
+
+export interface BrowseFixture {
+  /** A word in every fixture name, unique to the run. */
+  tag: string;
+  rankId: string;
+  rankName: string;
+  /** Roadside to roadside along Albertina Sisulu Road: R15, running now. */
+  routeA: string;
+  /** From the rank, east along the M2: R30, starts in two hours. */
+  routeB: string;
+}
 
 /** An empty map style: no tiles, so the tests need no MapTiler key and never call MapTiler. */
 const BLANK_STYLE = {
@@ -24,6 +37,8 @@ interface MapHandle {
   areTilesLoaded(): boolean;
   isMoving(): boolean;
   queryRenderedFeatures(options: { layers: string[] }): unknown[];
+  getCenter(): { lng: number; lat: number };
+  getFilter(layer: string): unknown;
 }
 declare global {
   interface Window {

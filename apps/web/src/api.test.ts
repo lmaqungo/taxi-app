@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Bbox } from '@taxi/shared';
-import { createRank, createRoute, deleteRank, fetchLegs, fetchNearbyRanks, fetchRank, fetchRanks, fetchRoutes, renameRank } from './api.ts';
+import {
+  GEOCODING_URL,
+  createRank,
+  createRoute,
+  deleteRank,
+  fetchLegs,
+  fetchNearbyRanks,
+  fetchRank,
+  fetchRanks,
+  fetchRoute,
+  fetchRoutes,
+  geocode,
+  renameRank,
+  searchMap,
+} from './api.ts';
 
 const BBOX: Bbox = [27.9, -26.1, 28.05, -25.95];
 const ID = '5eed0002-0000-4000-8000-000000000001';
@@ -11,7 +25,17 @@ const routes = {
     {
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: [[27.92, -26.04], [27.94, -26.06]] },
-      properties: { routeId: ID, submissionId: ID },
+      properties: {
+        routeId: ID,
+        submissionId: ID,
+        name: 'Slovenia Street roadside pickup → Northgate Mall',
+        originRankId: null,
+        destinationRankId: ID,
+        operatingStart: null,
+        operatingEnd: null,
+        fareCents: null,
+        updatedAt: '2026-12-11T10:00:00.000Z',
+      },
     },
   ],
 };
@@ -115,7 +139,7 @@ describe('createRank', () => {
 
 describe('fetchRank', () => {
   it('returns the rank, or null when it is gone', async () => {
-    const rank = { rankId: ID, name: 'Fourways Mall', location: [28.006, -26.018], routeCount: 2 };
+    const rank = { rankId: ID, name: 'Fourways Mall', location: [28.006, -26.018], routeCount: 2, routes: [{ routeId: ID, name: 'A → B' }] };
     const seen: string[] = [];
     await expect(fetchRank(ID, stubFetch(200, rank, seen))).resolves.toEqual(rank);
     expect(seen).toEqual([`/api/ranks/${ID}`]);
@@ -197,5 +221,64 @@ describe('createRoute', () => {
     [400, { error: 'invalid input' }, 'Check the details and try again.'],
   ])('turns HTTP %i into a message', async (status, json, message) => {
     await expect(createRoute(body, stubFetch(status, json))).resolves.toEqual({ kind: 'refused', message });
+  });
+});
+
+describe('fetchRoute', () => {
+  it('returns the route detail, or null when it is gone', async () => {
+    const detail = {
+      routeId: ID,
+      submissionId: ID,
+      name: 'A → B',
+      origin: { name: 'A', rankId: null },
+      destination: { name: 'B', rankId: ID },
+      nickname: null,
+      operatingStart: '05:00',
+      operatingEnd: '20:00',
+      operatingNote: null,
+      fareCents: 1800,
+      fareReportedAt: '2026-03-04T10:00:00.000Z',
+      updatedAt: '2026-03-04T10:00:00.000Z',
+      geometry: { type: 'LineString', coordinates: [[27.92, -26.04], [27.94, -26.06]] },
+      bbox: [27.92, -26.06, 27.94, -26.04],
+    };
+    const seen: string[] = [];
+    await expect(fetchRoute(ID, stubFetch(200, detail, seen))).resolves.toEqual(detail);
+    expect(seen).toEqual([`/api/routes/${ID}`]);
+    await expect(fetchRoute(ID, stubFetch(404, { error: 'route not found' }))).resolves.toBeNull();
+    await expect(fetchRoute(ID, stubFetch(500, {}))).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('searchMap', () => {
+  it('sends the query encoded and parses ranks and routes', async () => {
+    const seen: string[] = [];
+    const body = { ranks: [{ rankId: ID, name: 'Bree', location: [28.04, -26.2] }], routes: [{ routeId: ID, name: 'A → B', nickname: null }] };
+    await expect(searchMap('main & reef', stubFetch(200, body, seen))).resolves.toEqual(body);
+    expect(seen).toEqual(['/api/search?q=main%20%26%20reef']);
+  });
+});
+
+describe('geocode', () => {
+  it('asks MapTiler for places in the covered region and keeps name, centre and bbox', async () => {
+    const seen: string[] = [];
+    const body = {
+      type: 'FeatureCollection',
+      features: [
+        { id: 'place.1', place_name: 'Soweto, Gauteng, South Africa', center: [27.86, -26.26], bbox: [27.8, -26.3, 27.95, -26.2], text: 'Soweto' },
+        { id: 'poi.2', place_name: 'Bree Street', center: [28.04, -26.2] },
+      ],
+    };
+    await expect(geocode('soweto', 'KEY', stubFetch(200, body, seen))).resolves.toEqual([
+      { id: 'place.1', name: 'Soweto, Gauteng, South Africa', center: [27.86, -26.26], bbox: [27.8, -26.3, 27.95, -26.2] },
+      { id: 'poi.2', name: 'Bree Street', center: [28.04, -26.2], bbox: null },
+    ]);
+    const url = new URL(seen[0]);
+    expect(`${url.origin}${url.pathname}`).toBe(`${GEOCODING_URL}/soweto.json`);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ key: 'KEY', country: 'za', bbox: '27.1,-26.97,29.15,-25.06', autocomplete: 'true' });
+  });
+
+  it('throws when MapTiler refuses (e.g. a key without geocoding)', async () => {
+    await expect(geocode('soweto', 'KEY', stubFetch(403, {}))).rejects.toThrow('HTTP 403');
   });
 });

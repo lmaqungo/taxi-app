@@ -3,6 +3,8 @@ import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { RanksResponseSchema, RoutesResponseSchema, type Bbox } from '@taxi/shared';
 import { insertSyntheticRoutes } from '../src/geo/seed.ts';
+import { fillMissingStreets } from '../src/geo/submissions.ts';
+import { insertTestRoute, insertTestSubmission } from '../src/geo/testing.ts';
 import { routesInBbox } from '../src/geo/viewport.ts';
 import { SEED_USER, seed } from '../src/seed.ts';
 import { inRollback, testApp } from './helpers.ts';
@@ -63,6 +65,28 @@ describe('seed', () => {
     const r1 = data.routes.find((r) => r.key === 'r1')!;
     expect(submissions.find((s) => s.id === r1.submissionId)?.originRankId).toBeNull(); // roadside pickup
   });
+});
+
+describe('fillMissingStreets (§4)', () => {
+  it('names roadside ends that have no street, once, and leaves rank ends and labels alone', () =>
+    inRollback(pool, async (client) => {
+      const routeId = await insertTestRoute(client);
+      // Albertina Sisulu Road, in the CBD road fixture.
+      const id = await insertTestSubmission(client, {
+        routeId,
+        authorId: SEED_USER.id,
+        origin: [28.0435, -26.20455],
+        destination: [28.046, -26.20424],
+        destinationStreet: 'Kept Street',
+      });
+      expect(await fillMissingStreets(client)).toBeGreaterThanOrEqual(1);
+      const { rows } = await client.query<{ origin_street: string | null; destination_street: string | null }>(
+        'SELECT origin_street, destination_street FROM submission WHERE id = $1',
+        [id],
+      );
+      expect(rows[0]).toEqual({ origin_street: 'Albertina Sisulu Road', destination_street: 'Kept Street' });
+      expect(await fillMissingStreets(client)).toBe(0);
+    }));
 });
 
 describe('insertSyntheticRoutes (bench)', () => {

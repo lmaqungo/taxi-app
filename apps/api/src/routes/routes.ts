@@ -3,6 +3,7 @@ import type pg from 'pg';
 import {
   CreateRouteSchema,
   ENDPOINTS_MIN_APART_M,
+  RouteParamsSchema,
   MAX_ROUTE_M,
   SUBMISSIONS_PER_DAY,
   isCovered,
@@ -14,6 +15,7 @@ import { dayAgo } from '../daily.ts';
 import type { PrismaClient } from '../generated/prisma/client.ts';
 import { Aborted, routeThrough, withRouting } from '../geo/legs.ts';
 import { rankLocations } from '../geo/ranks.ts';
+import { routeById } from '../geo/routes.ts';
 import { insertRoute } from '../geo/submissions.ts';
 import { HttpError, clientGone, parseInput } from '../http.ts';
 import { requireUser, sessionUser } from '../session.ts';
@@ -31,9 +33,17 @@ function constraintOf(err: unknown): string | undefined {
     : undefined;
 }
 
-/** POST /api/routes: save a new route (spec §7.1.9, rules 1 and 9–14). */
+/** POST /api/routes: save a new route (spec §7.1.9, rules 1 and 9–14). GET /api/routes/:routeId: the drawer (§6). */
 export function routesRouter(pool: pg.Pool, prisma: PrismaClient, auth: Auth): Router {
   const router = Router();
+
+  // The detail drawer (§6): public. A route whose current submission is deleted is gone (rule 17).
+  router.get('/routes/:routeId', async (req, res) => {
+    const { routeId } = parseInput(RouteParamsSchema, req.params);
+    const route = await routeById(pool, routeId);
+    if (!route) throw new HttpError(404, 'route not found');
+    res.set('Cache-Control', 'no-store').json(route);
+  });
 
   router.post('/routes', requireUser(auth), async (req, res) => {
     const user = sessionUser(res);
@@ -82,6 +92,9 @@ export function routesRouter(pool: pg.Pool, prisma: PrismaClient, auth: Auth): R
         destinationRankId: last.rankId ?? null,
         originLabel: body.originLabel ?? null,
         destinationLabel: body.destinationLabel ?? null,
+        // §4: a roadside end keeps the nearest named street, for its default label and search.
+        originStreet: first.rankId ? null : (routed.legs[0]?.fromStreet ?? null),
+        destinationStreet: last.rankId ? null : (routed.legs.at(-1)?.toStreet ?? null),
         nickname: body.nickname ?? null,
         operatingStart: body.operatingStart ?? null,
         operatingEnd: body.operatingEnd ?? null,

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ENDPOINT_LABEL_MAX, FARE_MAX_CENTS, MAX_DOTS } from './limits.ts';
-import { CreateRouteSchema, LegsRequestSchema, TimeOfDaySchema, roadsideLabel } from './routes.ts';
+import {
+  CreateRouteSchema,
+  LegsRequestSchema,
+  TimeOfDaySchema,
+  endpointName,
+  roadsideLabel,
+  routeName,
+} from './routes.ts';
 
 const A: [number, number] = [28.04, -26.2];
 const B: [number, number] = [28.05, -26.2];
@@ -77,5 +84,24 @@ describe('roadsideLabel', () => {
     expect(roadsideLabel('Main Reef Rd', 'origin')).toBe('Main Reef Rd roadside pickup');
     expect(roadsideLabel('Main Reef Rd', 'destination')).toBe('Main Reef Rd roadside drop-off');
     expect(roadsideLabel(null, 'origin')).toBe('Roadside pickup');
+  });
+});
+
+describe('endpointName and routeName', () => {
+  const rank = { rankName: 'Bree Taxi Rank', label: null, street: null };
+  const labelled = { rankName: null, label: 'Kine Centre', street: 'Commissioner Street' };
+  const street = { rankName: null, label: null, street: 'Main Reef Road' };
+  const nothing = { rankName: null, label: null, street: null };
+
+  it('uses the rank name, then the label, then the nearest street', () => {
+    expect(endpointName(rank, 'origin')).toBe('Bree Taxi Rank');
+    expect(endpointName(labelled, 'origin')).toBe('Kine Centre');
+    expect(endpointName(street, 'origin')).toBe('Main Reef Road roadside pickup');
+    expect(endpointName(street, 'destination')).toBe('Main Reef Road roadside drop-off');
+    expect(endpointName(nothing, 'destination')).toBe('Roadside drop-off');
+  });
+
+  it('joins origin and destination with an arrow', () => {
+    expect(routeName(rank, street)).toBe('Bree Taxi Rank → Main Reef Road roadside drop-off');
   });
 });

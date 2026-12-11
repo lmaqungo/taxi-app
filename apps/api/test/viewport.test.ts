@@ -62,7 +62,8 @@ describe('routesInBbox', () => {
       await addRoute(client, OUTSIDE);
 
       const fc = RoutesResponseSchema.parse(await routesInBbox(client, BOX));
-      expect(fc.features.map((f) => f.properties).sort((a, b) => a.routeId.localeCompare(b.routeId))).toEqual(
+      const ids = fc.features.map(({ properties: { routeId, submissionId } }) => ({ routeId, submissionId }));
+      expect(ids.sort((a, b) => a.routeId.localeCompare(b.routeId))).toEqual(
         [shown, crossing].sort((a, b) => a.routeId.localeCompare(b.routeId)),
       );
       const line = fc.features.find((f) => f.properties.routeId === shown.routeId)!;

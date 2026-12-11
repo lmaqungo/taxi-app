@@ -10,6 +10,7 @@ import { legsRouter } from './routes/legs.ts';
 import { meRouter } from './routes/me.ts';
 import { ranksRouter } from './routes/ranks.ts';
 import { routesRouter } from './routes/routes.ts';
+import { searchRouter } from './routes/search.ts';
 import { viewportRouter } from './routes/viewport.ts';
 
 export interface AppDeps {
@@ -42,6 +43,7 @@ export function createApp({ pool, prisma, auth }: AppDeps): express.Express {
   app.use('/api', viewportRouter(pool));
   app.use('/api', legsRouter(pool, auth));
   app.use('/api', routesRouter(pool, prisma, auth));
+  app.use('/api', searchRouter(pool));
   app.use('/api', meRouter(auth));
 
   app.use(notFound);

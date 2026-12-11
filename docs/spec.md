@@ -79,6 +79,7 @@ One user's proposed version of a Route: either the submission that created it, o
 - `origin`, `destination` (Point): where the route starts and ends, snapped to the street. They are the route's first and last dots (§7.2)
 - `originRankId`, `destinationRankId` (optional): set when that endpoint is a rank (its dot was placed by tapping the rank's marker, §7.2), empty for a roadside endpoint
 - `originLabel`, `destinationLabel` (optional, short free text, 1–60 characters [S]): the user's name for a roadside endpoint, replacing the default street name (§7.2). Empty when that endpoint is a rank
+- `originStreet`, `destinationStreet` (optional): the nearest named street at a roadside endpoint, recorded when the submission is saved. They give the default label (§4 Route) and let search find routes by street (§8), and they stay the same when the roads are re-imported. Empty when that endpoint is a rank, or when no named street is near
 - `replacedAt` (set when the submission moves to history)
 - `geometry` (LineString): the computed street path, ordered from origin to destination
 - `dots` (MultiPoint, in order, may be empty): the dots between the first and the last, as tapped. Kept so the path can be recomputed if the road data changes [S]
@@ -142,10 +143,12 @@ These must always hold. Enforce them in the database where possible, and in the 
 - The map shows **every Route, drawn with its current submission**. Pending updates and the version history appear only in the detail drawer, where each can be previewed on the map.
 - Routes are fetched for the current viewport (bounding-box query), and routes are hidden below zoom 11 [S] so the map stays readable.
 - **Highlighting (Uber style):** thick route lines with a darker casing. When a route is selected, all other routes dim and the selected one is drawn on top.
+- **Hovering a route** with a mouse [S] draws it on top with a white outline (with a thin black edge, so it shows on the light base map) and a tag with its name, held a short leader line away from the route at the point nearest the pointer. Where routes overlap, all of them are outlined and the tag lists up to 3 names, then "+N more". Touch screens have no hover.
+- **Tapping where several routes overlap** [S] first lists them ("Routes here"); choosing one opens its drawer. Tapping the empty map, Escape or the close button closes the drawer.
 - **Clicking a route** opens a **bottom drawer** with: origin → destination, operating times (or "unknown"), fare with its reported date, status, net votes, vote buttons, a report button, and a **"Suggest a route update"** button.
   - While a review round is open, the drawer shows when it closes and lets the user **toggle between the current submission and each pending update**. The selected one is previewed on the map, with its own vote buttons.
   - The **version history** lists former current versions (date and author), each of which can be previewed on the map.
-- Rank markers appear from zoom 13 [S]. Tapping a rank when no drawing tool is active opens the **rank dialog**: its name, rename and delete for registered users (§7.6), and the routes whose current submission starts or ends there (from M6).
+- Rank markers appear from zoom 13 [S]. Tapping a rank when no drawing tool is active opens the **rank dialog**: its name, rename and delete for registered users (§7.6), and the routes whose current submission starts or ends there; choosing one opens its drawer.
 - The map can't be panned beyond the covered region (MapLibre `maxBounds`: the coverage bbox (§10) plus a **0.1°** margin [S]).
 
 ---
@@ -218,15 +221,16 @@ A rank is a contribution of its own: a user can add one without drawing a route.
 **Search** (a single box) covers:
 - **Places:** geocoding through MapTiler [S] (not the public Nominatim service, whose usage policy rules out autocomplete). Selecting a place zooms the map to it.
 - **Ranks** by name: Postgres trigram search (`pg_trgm`) [S]. Selecting a rank zooms to it and filters to routes touching it.
-- **Routes** by origin/destination name (rank name or roadside street name) or nickname.
+- **Routes** by origin/destination name (rank name, roadside label or roadside street name) or nickname. Selecting a route frames it and opens its drawer.
+- Search starts at **2 characters**, **250 ms** after typing stops, and shows at most **5** places, **5** ranks and **5** routes [S]. Every word of the query must appear in the name, or the name must be similar to the query (trigram word similarity, for typos).
 
-**Filters** (all optional, combinable):
+**Filters** (all optional, combinable). They apply in the browser to the routes already loaded for the map, so changing one is instant:
 - Destination rank
-- **Operating now** (based on the operating times; routes with unknown hours are included but labelled)
-- Maximum fare
-- Status: confirmed / contested / new
-- **Hide new routes**, which hides routes with low votes
-- Updated in the last 30 / 90 days
+- **Operating now** (based on the operating times, in SAST). It needs both times; start equal to end means all day [S]. Routes with unknown hours are included, and a line under the search box counts how many are running and how many have unknown hours
+- Maximum fare. Routes without a reported fare are left out [S]
+- Status: confirmed / contested / new (M7)
+- **Hide new routes**, which hides routes with low votes (M7: it needs votes)
+- Updated in the last 30 / 90 days. "Updated" is when the current version became current: when it was created, or when it won a review round [S]
 
 **Default:** every Route's current submission, all statuses, no filters.
 
@@ -261,7 +265,7 @@ A rank is a contribution of its own: a user can add one without drawing a route.
 
 - **Neobrutalism:** thick black borders, hard offset shadows, flat fills, bold type, chunky controls with large tap targets.
 - **Brand palette (chrome):** at most 4 colours from the South African flag [S: black, white, green #007A4D, gold #FFB612].
-- **Map data colours sit outside the brand palette [S]:** one route colour (flag blue #002395), with status shown by line style: confirmed = solid and thick, contested = dashed, new = thin and translucent. The selected route is drawn in gold, on top. While drawing, a detour leg is orange (#F28C28) and a no-path leg is a dashed red (#D62828) straight line.
+- **Map data colours sit outside the brand palette [S]:** one route colour (flag blue #002395), with status shown by line style: confirmed = solid and thick, contested = dashed, new = thin and translucent. The selected route is drawn in gold on a black casing, on top, and the other routes dim. A hovered route gets a white outline with a thin black edge [S]. While drawing, a detour leg is orange (#F28C28) and a no-path leg is a dashed red (#D62828) straight line.
 - Styling uses Tailwind CSS utilities; the brand palette is defined once as Tailwind theme tokens.
 - UI visuals are generated with AI tooling. This spec controls behaviour and layout rules, not pixel-level design.
 
@@ -298,6 +302,7 @@ A rank is a contribution of its own: a user can add one without drawing a route.
 2. Licence for user-contributed route data.
 3. Whether a route's metadata (fare, times) should eventually live on the Route instead of on each submission.
 4. Email provider (for verification and password reset, needed before launch).
+5. Map and geocoding provider plan. MapTiler's Free plan (checked 2026-12-11) covers development: 5,000 map loads and 1,000 search sessions a month, after which the service pauses until the next month (the base map goes blank), and it is described as for non-commercial use with the MapTiler logo shown. At 1,000 monthly users (§10) map loads alone could pass 5,000. The cheapest paid plan (Flex, $30/month) has 25,000 map loads and 3,000 search sessions, with a spending limit for extra use. Decide before launch.
 
 ---
 
@@ -313,7 +318,7 @@ Work through these in order. The order was changed on 2026-12-11 so routes can b
 - [x] M3 — Accounts (2026-12-11)
 - [x] M4 — Ranks (2026-12-11)
 - [x] M5 — Drawing + submission (2026-12-11)
-- [ ] M6 — Detail drawer + search/filter
+- [x] M6 — Detail drawer + search/filter (2026-12-11)
 - [ ] M7 — Voting, status and route updates
 - [ ] M8 — Moderation
 - [ ] M9 — Design pass
@@ -349,12 +354,13 @@ The full flow from §7, using the values validated in M0, including incremental 
 *Outcome (2026-12-11):* met. The toolbar has Create rank, Add dots, Undo, Clear, Cancel and Confirm. Taps go to a dot (delete it; an end opens its dialog to relabel or delete), a rank marker (a dot at the rank), a leg (insert a dot) or the map (add a dot), and dots can be dragged. Each end defaults to "{nearest named street} roadside pickup/drop-off". `POST /api/legs` returns the legs of the runs the client is missing: the client caches legs by their two points, so one dot change costs one run of at most three points, about 30 ms whatever the route length. If the client goes away, the query is cancelled in the database too. Queue and compute time are reported apart in a `Server-Timing` header. `POST /api/routes` recomputes the whole route and refuses no-path legs, routes over 150 km and uncovered dots. It takes rank-dot positions from the ranks themselves and enforces the limit of 10 submissions per user per day. The `endpoint_labels` migration adds the labels and CHECKs for rule 1 (ends at least 50 m apart) and the label rules. `bench:path` replays the M0 routes r1–r3: match 1.00 / 1.00 each, whole-route p95 103–160 ms. Playwright runs both flows on CI over a blank map style (no MapTiler key).
 
 **M6 — Detail drawer + search/filter**
-Drawer from §6, search from §8 (places, ranks and routes), and every filter except status, which needs the votes from M7.
+Drawer from §6, search from §8 (places, ranks and routes), and every filter except status and hide new routes, which need the votes from M7 (moved there on 2026-12-11).
 *Done when:* every search type and those filters work against the seed data and routes drawn in M5, on mobile and desktop.
+*Outcome (2026-12-11):* met. Clicking or tapping a route opens a bottom drawer (full width on phones, centred on desktop) with its name, nickname, hours, fare and when it was updated; the route turns gold on a black casing and the others dim. Where routes overlap, a "Routes here" list comes first. With a mouse, hovering a route outlines it in white and shows its name in a tag beside it. The search box finds places (MapTiler geocoding, called from the browser), ranks and routes (trigram matching in `GET /api/search`); a rank sets a "Routes at …" filter and a route opens its drawer. `GET /api/routes/:routeId` serves the drawer, and the rank dialog lists the routes that start or end there. The filters run in the browser over the routes already loaded. The `submission_streets` migration stores the nearest named street at each roadside end when a route is saved, and `pnpm db:seed` fills it for older routes. Viewport fetch with the larger properties: p95 55 ms. Playwright covers the drawer, hover, all three searches and the filters on a desktop and a phone viewport, with geocoding stubbed.
 
 **M7 — Voting, status and route updates**
-Votes, status computation, status line styles, the status filter (§8), route updates (§7.4), review rounds, version history, and the drawer toggle between submissions.
-*Done when:* rules 5–8, 15–17 and the status thresholds are enforced and covered by tests; the status filter works; a round closes on time with the right winner; Playwright covers suggesting an update.
+Votes, status computation, status line styles, the status filter and hide new routes (§8), route updates (§7.4), review rounds, version history, and the drawer toggle between submissions.
+*Done when:* rules 5–8, 15–17 and the status thresholds are enforced and covered by tests; the status filter and hide new routes work; a round closes on time with the right winner; Playwright covers suggesting an update.
 
 **M8 — Moderation**
 Reports, admin role, soft delete, remaining rate limits.

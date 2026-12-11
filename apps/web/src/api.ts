@@ -6,7 +6,12 @@ import {
   RankNearbyErrorSchema,
   RankSchema,
   RanksResponseSchema,
+  RouteDetailSchema,
   RoutesResponseSchema,
+  SEARCH_LIMIT,
+  SearchResponseSchema,
+  GeocodingResponseSchema,
+  COVERAGE_BBOX,
   formatBbox,
   formatLngLat,
   type Bbox,
@@ -18,6 +23,8 @@ import {
   type NearbyRank,
   type Rank,
   type RankDetail,
+  type RouteDetail,
+  type SearchResponse,
   type RanksResponse,
   type RoutesResponse,
 } from '@taxi/shared';
@@ -152,4 +159,53 @@ export async function createRoute(body: CreateRoute, fetchImpl: typeof fetch = f
     return { kind: 'refused', message: errorMessage(json) ?? 'The route could not be added.' };
   }
   throw new Error(`/api/routes failed: HTTP ${res.status}`);
+}
+
+/** GET /api/routes/:routeId: the detail drawer (§6). Null when the route is gone (404). */
+export async function fetchRoute(routeId: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<RouteDetail | null> {
+  const res = await fetchImpl(`/api/routes/${encodeURIComponent(routeId)}`, { signal: signal ?? null });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/routes/:routeId failed: HTTP ${res.status}`);
+  return RouteDetailSchema.parse(await res.json());
+}
+
+/** GET /api/search: ranks by name and routes by end name or nickname (§8). */
+export async function searchMap(q: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<SearchResponse> {
+  const body = await getJson(`/api/search?q=${encodeURIComponent(q)}`, fetchImpl, signal);
+  return SearchResponseSchema.parse(body);
+}
+
+/** A place from MapTiler's geocoding (§8): where to move the map. */
+export interface Place {
+  id: string;
+  name: string;
+  /** Where it is, and the area to frame when it has one. */
+  center: LngLat;
+  bbox: [number, number, number, number] | null;
+}
+
+/** Base URL of MapTiler's geocoding API. */
+export const GEOCODING_URL = 'https://api.maptiler.com/geocoding';
+
+/**
+ * Places matching `q` inside the covered region (§8: MapTiler, not public Nominatim).
+ * Called from the browser with the map's key; nothing about the user is sent.
+ */
+export async function geocode(q: string, key: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<Place[]> {
+  const params = new URLSearchParams({
+    key,
+    bbox: COVERAGE_BBOX.join(','),
+    country: 'za',
+    autocomplete: 'true',
+    limit: String(SEARCH_LIMIT),
+    language: 'en',
+  });
+  const res = await fetchImpl(`${GEOCODING_URL}/${encodeURIComponent(q)}.json?${params}`, { signal: signal ?? null });
+  if (!res.ok) throw new Error(`geocoding failed: HTTP ${res.status}`);
+  return GeocodingResponseSchema.parse(await res.json()).features.map((f) => ({
+    id: f.id,
+    name: f.place_name,
+    center: f.center,
+    bbox: f.bbox ?? null,
+  }));
 }

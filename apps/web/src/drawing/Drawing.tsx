@@ -21,15 +21,22 @@ interface DrawingProps {
   onToolActive: (active: boolean) => void;
 }
 
+interface DrawingOuterProps extends DrawingProps {
+  /** Whether the toolbar is open (route taps, hover and the drawer then step aside, §6). */
+  onOpenChange: (open: boolean) => void;
+}
+
 const BUBBLE = 'border-2 border-flag-black bg-flag-white px-3 py-1 text-sm font-bold text-flag-black';
 
 /**
  * The "+" button and the drawing toolbar (spec §7.1): Create rank (§7.5), which needs no
  * route, and Add dots with undo, clear and confirm, which draws and saves a new route.
  */
-export function Drawing({ map, zoom, onToolActive }: DrawingProps) {
+export function Drawing({ map, zoom, onToolActive, onOpenChange }: DrawingOuterProps) {
   const { data: session } = authClient.useSession();
   const [drawing, setDrawing] = useState(false);
+  const open = drawing && Boolean(session);
+  useEffect(() => onOpenChange(open), [open, onOpenChange]);
   const [auth, setAuth] = useState<AuthMode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 

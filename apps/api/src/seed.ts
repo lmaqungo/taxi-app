@@ -8,6 +8,7 @@ import { LngLatSchema } from '@taxi/shared';
 import type { Auth } from './auth.ts';
 import type { PrismaClient } from './generated/prisma/client.ts';
 import { upsertSeedRank, upsertSeedRoute } from './geo/seed.ts';
+import { fillMissingStreets } from './geo/submissions.ts';
 
 export const SEED_USER = { id: 'seed-user-1', name: 'Seed', email: 'seed-1@seed.invalid' } as const;
 
@@ -66,6 +67,8 @@ export async function seed(pool: pg.Pool, prisma: PrismaClient, auth: Auth): Pro
         geometry: r.geometry,
       });
     }
+    // Street names of roadside ends (§4): the seeded routes, and any saved before streets were stored.
+    await fillMissingStreets(client);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

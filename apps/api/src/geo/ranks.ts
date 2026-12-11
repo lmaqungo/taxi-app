@@ -1,6 +1,7 @@
 // Rank reads and writes (spec §4, rule 4). Part of the `geo` module.
 import type { LngLat, NearbyRank, Rank, RankDetail } from '@taxi/shared';
 import type { Queryable } from './index.ts';
+import { routesAtRank } from './routes.ts';
 
 const POINT = (lng: string, lat: string) => `ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`;
 
@@ -70,8 +71,9 @@ export async function insertRank(
 }
 
 /**
- * A rank that isn't soft-deleted, with how many routes use it: distinct routes with a
- * submission (not soft-deleted, any state) that starts or ends at it. Null when missing.
+ * A rank that isn't soft-deleted, with how many routes use it (distinct routes with a
+ * submission, not soft-deleted, in any state, that starts or ends at it: rule 4) and the
+ * routes whose current submission starts or ends there (§6). Null when missing.
  */
 export async function rankById(db: Queryable, rankId: string): Promise<RankDetail | null> {
   const { rows } = await db.query<{ rank_id: string; name: string; location: LngLat; route_count: number }>(
@@ -85,5 +87,7 @@ export async function rankById(db: Queryable, rankId: string): Promise<RankDetai
     [rankId],
   );
   const row = rows[0];
-  return row ? { rankId: row.rank_id, name: row.name, location: row.location, routeCount: row.route_count } : null;
+  if (!row) return null;
+  const routes = await routesAtRank(db, rankId);
+  return { rankId: row.rank_id, name: row.name, location: row.location, routeCount: row.route_count, routes };
 }

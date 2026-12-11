@@ -124,3 +124,57 @@ export function roadsideLabel(street: string | null, end: 'origin' | 'destinatio
   const kind = end === 'origin' ? 'pickup' : 'drop-off';
   return street ? `${street} roadside ${kind}` : `Roadside ${kind}`;
 }
+
+// ---- Route names and the detail drawer (§4, §6) ----------------------------------------------
+
+/** What an end of a route is called, as stored: a rank's name, or a roadside label or street. */
+export interface EndpointParts {
+  rankName: string | null;
+  label: string | null;
+  street: string | null;
+}
+
+/**
+ * The display name of a route end (§4): a rank end uses the rank's name; a roadside end
+ * uses its label, or by default "{nearest street} roadside pickup/drop-off".
+ */
+export function endpointName(parts: EndpointParts, end: 'origin' | 'destination'): string {
+  return parts.rankName ?? parts.label ?? roadsideLabel(parts.street, end);
+}
+
+/** A route's display name (§4): "{origin} → {destination}". */
+export function routeName(origin: EndpointParts, destination: EndpointParts): string {
+  return `${endpointName(origin, 'origin')} → ${endpointName(destination, 'destination')}`;
+}
+
+/** Path parameter of /api/routes/:routeId. */
+export const RouteParamsSchema = z.object({ routeId: z.uuid() });
+
+/** A timestamp as the api returns it (ISO 8601). */
+export const TimestampSchema = z.iso.datetime({ offset: true });
+
+const EndpointSchema = z.object({ name: z.string(), rankId: z.uuid().nullable() });
+
+/**
+ * GET /api/routes/:routeId: a route's current submission, for the detail drawer (§6).
+ * Times are "HH:MM" SAST and may be missing; end before start means overnight (rule 12).
+ * A fare always comes with the date it was reported (rule 14). `updatedAt` is when the
+ * current version became current (§8). `bbox` frames the path. No author: §6 lists none.
+ */
+export const RouteDetailSchema = z.object({
+  routeId: z.uuid(),
+  submissionId: z.uuid(),
+  name: z.string(),
+  origin: EndpointSchema,
+  destination: EndpointSchema,
+  nickname: z.string().nullable(),
+  operatingStart: TimeOfDaySchema.nullable(),
+  operatingEnd: TimeOfDaySchema.nullable(),
+  operatingNote: z.string().nullable(),
+  fareCents: z.number().int().positive().nullable(),
+  fareReportedAt: TimestampSchema.nullable(),
+  updatedAt: TimestampSchema,
+  geometry: LineStringSchema,
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+});
+export type RouteDetail = z.infer<typeof RouteDetailSchema>;

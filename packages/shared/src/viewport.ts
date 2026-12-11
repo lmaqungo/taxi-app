@@ -41,8 +41,22 @@ const Position = z.tuple([z.number(), z.number()]);
 const RouteFeatureSchema = z.object({
   type: z.literal('Feature'),
   geometry: z.object({ type: z.literal('LineString'), coordinates: z.array(Position).min(2) }),
-  properties: z.object({ routeId: z.uuid(), submissionId: z.uuid() }),
+  // What the map needs without fetching each route: its name (hover tag, "Routes here")
+  // and the fields the filters read (§8). Times are "HH:MM" SAST; updatedAt is ISO 8601.
+  properties: z.object({
+    routeId: z.uuid(),
+    submissionId: z.uuid(),
+    name: z.string(),
+    originRankId: z.uuid().nullable(),
+    destinationRankId: z.uuid().nullable(),
+    operatingStart: z.string().nullable(),
+    operatingEnd: z.string().nullable(),
+    fareCents: z.number().int().nullable(),
+    updatedAt: z.string(),
+  }),
 });
+export type RouteFeature = z.infer<typeof RouteFeatureSchema>;
+export type RouteProperties = RouteFeature['properties'];
 
 /** GET /api/routes: each Route's current submission in the bbox (spec §6). */
 export const RoutesResponseSchema = z.object({

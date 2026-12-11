@@ -1,4 +1,4 @@
-// Writing new routes (spec §7.1.9). Part of the `geo` module.
+// Writing new routes (spec §7.1.9) and their street names (§4). Part of the `geo` module.
 import type { LngLat } from '@taxi/shared';
 import type { Queryable } from './index.ts';
 
@@ -12,6 +12,9 @@ export interface NewRoute {
   destinationRankId: string | null;
   originLabel: string | null;
   destinationLabel: string | null;
+  /** The nearest named street at a roadside end (null for a rank end), from the snap (§4). */
+  originStreet: string | null;
+  destinationStreet: string | null;
   nickname: string | null;
   operatingStart: string | null;
   operatingEnd: string | null;
@@ -32,11 +35,11 @@ export async function insertRoute(db: Queryable, r: NewRoute): Promise<{ routeId
      new_route AS (INSERT INTO route (id) VALUES (gen_random_uuid()) RETURNING id)
      INSERT INTO submission (id, route_id, author_id, state, origin, destination, geometry, dots,
                              origin_rank_id, destination_rank_id, origin_label, destination_label,
-                             nickname, operating_start, operating_end, operating_note,
+                             origin_street, destination_street, nickname, operating_start, operating_end, operating_note,
                              fare_cents, fare_reported_at)
      SELECT gen_random_uuid(), new_route.id, $1, 'current', ST_StartPoint(g.line), ST_EndPoint(g.line), g.line,
             ST_SetSRID(ST_GeomFromGeoJSON($3), 4326),
-            $4, $5, $6, $7, $8, $9::time, $10::time, $11,
+            $4, $5, $6, $7, $13, $14, $8, $9::time, $10::time, $11,
             $12::int, CASE WHEN $12::int IS NULL THEN NULL ELSE now() END
      FROM g, new_route
      RETURNING route_id, id AS submission_id`,
@@ -53,9 +56,41 @@ export async function insertRoute(db: Queryable, r: NewRoute): Promise<{ routeId
       r.operatingEnd,
       r.operatingNote,
       r.fareCents,
+      r.originStreet,
+      r.destinationStreet,
     ],
   );
   const row = rows[0]!;
   await db.query('UPDATE route SET current_submission_id = $2 WHERE id = $1', [row.route_id, row.submission_id]);
   return { routeId: row.route_id, submissionId: row.submission_id };
+}
+
+/** How many nearest streets (by the GiST index) are looked at for a name, as in the snap (§7.3.1). */
+const STREET_CANDIDATES = 8;
+
+/** The nearest named street to the point column `col` of submission `s`, or null. */
+const nearestStreet = (col: string) => `(
+  SELECT k.name FROM (
+    SELECT w.name, w.the_geom FROM roads.ways w ORDER BY w.the_geom <-> s.${col} LIMIT ${STREET_CANDIDATES}) k
+  WHERE k.name IS NOT NULL
+  ORDER BY ST_Distance(k.the_geom::geography, s.${col}::geography)
+  LIMIT 1)`;
+
+/**
+ * Records the nearest named street at every roadside end that has none yet (§4), e.g.
+ * routes saved before streets were stored, or seeded ones. Idempotent; run by the seed.
+ * Does nothing until the roads are imported. Returns how many ends were filled.
+ */
+export async function fillMissingStreets(db: Queryable): Promise<number> {
+  const { rows } = await db.query<{ present: boolean }>(`SELECT to_regclass('roads.ways') IS NOT NULL AS present`);
+  if (!rows[0]?.present) return 0;
+  const origin = await db.query(
+    `UPDATE submission s SET origin_street = ${nearestStreet('origin')}
+     WHERE s.origin_rank_id IS NULL AND s.origin_street IS NULL AND ${nearestStreet('origin')} IS NOT NULL`,
+  );
+  const destination = await db.query(
+    `UPDATE submission s SET destination_street = ${nearestStreet('destination')}
+     WHERE s.destination_rank_id IS NULL AND s.destination_street IS NULL AND ${nearestStreet('destination')} IS NOT NULL`,
+  );
+  return (origin.rowCount ?? 0) + (destination.rowCount ?? 0);
 }

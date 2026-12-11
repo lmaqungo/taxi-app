@@ -66,6 +66,8 @@ async function stored(submissionId: string) {
     destination_rank_id: string | null;
     origin_label: string | null;
     destination_label: string | null;
+    origin_street: string | null;
+    destination_street: string | null;
     nickname: string | null;
     operating_start: string | null;
     operating_end: string | null;
@@ -79,7 +81,7 @@ async function stored(submissionId: string) {
             ST_AsGeoJSON(s.geometry)::json -> 'coordinates' AS path,
             ST_AsGeoJSON(s.dots)::json -> 'coordinates' AS dots,
             s.state, s.origin_rank_id, s.destination_rank_id, s.origin_label, s.destination_label,
-            s.nickname, s.operating_start::text, s.operating_end::text, s.operating_note,
+            s.origin_street, s.destination_street, s.nickname, s.operating_start::text, s.operating_end::text, s.operating_note,
             s.fare_cents, s.fare_reported_at, r.current_submission_id = s.id AS current
      FROM submission s JOIN route r ON r.id = s.route_id WHERE s.id = $1`,
     [submissionId],
@@ -111,6 +113,9 @@ describe('POST /api/routes', () => {
       destination_rank_id: null,
       origin_label: 'Corner of Albertina Sisulu',
       destination_label: null,
+      // §4: each roadside end keeps its nearest named street, for the default label and search.
+      origin_street: 'Albertina Sisulu Road',
+      destination_street: 'Albertina Sisulu Road',
       nickname: 'via Albertina Sisulu',
       operating_start: '22:00:00', // overnight, not clamped (rule 12)
       operating_end: '04:30:00',
@@ -154,7 +159,7 @@ describe('POST /api/routes', () => {
       destinationLabel: undefined,
     });
     const s = await stored(submissionId);
-    expect(s).toMatchObject({ origin_rank_id: from, destination_rank_id: to, origin_label: null });
+    expect(s).toMatchObject({ origin_rank_id: from, destination_rank_id: to, origin_label: null, origin_street: null, destination_street: null });
     expect(await distanceM(pool, s.origin, WEST)).toBeLessThan(20);
   });
 

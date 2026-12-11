@@ -51,7 +51,17 @@ describe('RoutesResponseSchema', () => {
   const route = {
     type: 'Feature',
     geometry: { type: 'LineString', coordinates: [[27.92, -26.04], [27.94, -26.06]] },
-    properties: { routeId: ROUTE_ID, submissionId: SUBMISSION_ID },
+    properties: {
+      routeId: ROUTE_ID,
+      submissionId: SUBMISSION_ID,
+      name: 'Cosmo City → Northgate Mall',
+      originRankId: null,
+      destinationRankId: '5eed0001-0000-4000-8000-000000000001',
+      operatingStart: '05:00',
+      operatingEnd: null,
+      fareCents: 1800,
+      updatedAt: '2026-12-11T10:00:00.000+00:00',
+    },
   };
 
   it('accepts a FeatureCollection of route lines', () => {
