@@ -1,6 +1,6 @@
 // Seed and bench inserts with ready-made geometry. Part of the `geo` module so seed
 // code writes no spatial SQL elsewhere. Real submissions (snapped, server-computed
-// paths) arrive in M6; these functions trust their input and are not for user data.
+// paths) arrive in M5; these functions trust their input and are not for user data.
 import type { LngLat } from '@taxi/shared';
 import type { Queryable } from './index.ts';
 

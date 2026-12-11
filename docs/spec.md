@@ -253,7 +253,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 - **ORM:** Prisma for all non-spatial data. Geometry columns are declared as `Unsupported("geometry(...)")` with GiST indexes. **All spatial reads and writes go through raw SQL in a single `geo` module** in the API.
 - **Auth:** Better Auth.
 - **Local development:** Docker Compose for Postgres with PostGIS and pgRouting.
-- **Testing [S]:** Vitest for unit tests, Supertest for API tests, Playwright for the drawing flow from M6.
+- **Testing [S]:** Vitest for unit tests, Supertest for API tests, Playwright for the drawing flow from M5.
 - **Hosting:** not decided (see §14). The database host **must support PostGIS and pgRouting**.
 
 ---
@@ -278,17 +278,17 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 
 ## 15. Milestones
 
-Work through these in order. Each one ends in something that can be demonstrated. Don't start a milestone until the previous one meets its "done when" criteria.
+Work through these in order. The order was changed on 2026-12-11 so routes can be drawn (M5) before the drawer and search (M6) need data. Each one ends in something that can be demonstrated. Don't start a milestone until the previous one meets its "done when" criteria.
 
 **Progress.** Tick a milestone here, with its date, once it meets its "done when" criteria (typecheck, lint and tests passing included), and add an *Outcome* line under it below.
 
 - [x] M0 — Spike: route input → path (2026-12-09)
 - [x] M1 — Scaffold (2026-12-10)
 - [x] M2 — Public map (2026-12-10)
-- [ ] M3 — Detail drawer + search/filter
-- [ ] M4 — Accounts
-- [ ] M5 — Ranks
-- [ ] M6 — Drawing + submission
+- [ ] M3 — Accounts
+- [ ] M4 — Ranks
+- [ ] M5 — Drawing + submission
+- [ ] M6 — Detail drawer + search/filter
 - [ ] M7 — Voting, status and route updates
 - [ ] M8 — Moderation
 - [ ] M9 — Design pass
@@ -308,25 +308,25 @@ Viewport route fetch, rendering in the Uber style (each Route's current submissi
 *Done when:* seeded routes render and refetch on pan/zoom within the latency target.
 *Outcome (2026-12-10):* met. `pnpm db:seed` loads the 3 real M0 routes and 4 ranks; the map draws routes from z11 and ranks from z13, and refetches only when the view leaves the padded box it last loaded. Viewport fetch with 100 synthetic routes added (`bench:viewport`, 200 requests, z11–z15): p95 44 ms (z11: 58 ms) against the 500 ms target, so no geometry simplification is needed. Tailwind CSS was added to the stack (§11, §12).
 
-**M3 — Detail drawer + search/filter**
-Drawer from §6, search from §8, all filters.
-*Done when:* every filter and search type works against the seed data, on mobile and desktop.
-
-**M4 — Accounts**
+**M3 — Accounts**
 Better Auth with email + password, session handling, pseudonymous display names, auth rate limits.
 *Done when:* a user can sign up, log in, and log out; protected endpoints reject anonymous requests.
 
-**M5 — Ranks**
-Create rank, proximity prompt (rule 4), rank search.
-*Done when:* rule 4 behaves as specified, and ranks appear on the map and in search.
+**M4 — Ranks**
+Create rank, proximity prompt (rule 4).
+*Done when:* rule 4 behaves as specified, and new ranks appear on the map.
 
-**M6 — Drawing + submission**
+**M5 — Drawing + submission**
 The full flow from §7, using the values validated in M0, including incremental leg updates (§7.3.7).
 *Done when:* a logged-in user can place pins (rank or roadside), add, insert, move and delete dots, see each leg, confirm, fill in details and save a new route; a no-path leg blocks confirm and a detour leg shows its warning; rules 1 and 9–14 are enforced on the server; Playwright covers the happy path and the no-path path.
 
+**M6 — Detail drawer + search/filter**
+Drawer from §6, search from §8 (places, ranks and routes), and every filter except status, which needs the votes from M7.
+*Done when:* every search type and those filters work against the seed data and routes drawn in M5, on mobile and desktop.
+
 **M7 — Voting, status and route updates**
-Votes, status computation, status line styles, route updates (§7.4), review rounds, version history, and the drawer toggle between submissions.
-*Done when:* rules 5–8, 15–17 and the status thresholds are enforced and covered by tests; a round closes on time with the right winner; Playwright covers suggesting an update.
+Votes, status computation, status line styles, the status filter (§8), route updates (§7.4), review rounds, version history, and the drawer toggle between submissions.
+*Done when:* rules 5–8, 15–17 and the status thresholds are enforced and covered by tests; the status filter works; a round closes on time with the right winner; Playwright covers suggesting an update.
 
 **M8 — Moderation**
 Reports, admin role, soft delete, remaining rate limits.

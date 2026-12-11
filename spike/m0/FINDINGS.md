@@ -76,7 +76,7 @@ Dots mode: tap successive dots; each leg is routed with `pgr_withPointsVia` alon
 - **Leg margin 300 m:** no leg failed or wandered, including a 2.5 km leg. Keep.
 - **Snapping a dot to the street:** taps landed within 19 m of a street (median 0–1 m). Nearest street (top 8 by KNN, then metric distance) is enough. Keep.
 - **Minimum zoom for dots (14):** no problems seen. Keep.
-- **Latency:** warm requests for r3 take 55–80 ms; 8 simultaneous requests (like quick edits) take up to 330 ms; the first request after idling 140–290 ms. The owner once saw 1079 ms on r3 in the page; it could not be reproduced and is most likely machine load at the time (browser + 3 GB Docker VM). Every edit re-routes the whole route, so time grows with route length. **M6 improvement:** re-route only the legs next to the changed dot (a change then costs ~20 ms regardless of route length).
+- **Latency:** warm requests for r3 take 55–80 ms; 8 simultaneous requests (like quick edits) take up to 330 ms; the first request after idling 140–290 ms. The owner once saw 1079 ms on r3 in the page; it could not be reproduced and is most likely machine load at the time (browser + 3 GB Docker VM). Every edit re-routes the whole route, so time grows with route length. **M5 improvement:** re-route only the legs next to the changed dot (a change then costs ~20 ms regardless of route length).
 
 ### Spec edit (Dots as the input), written 2026-12-09 at the owner's request
 Touches: §1 goal wording, §3 scope, §7.1 interaction, §7.2 (brush → dots), §7.3 path computation (per-leg routing with `pgr_withPointsVia`, detour 1.4× / +100 m, leg margin 300 m [S]), pins snap to the street at the pin, dots from zoom 14 [S], §10 gestures (tap adds a dot, drag or middle-drag pans), and the M0/M6 done-when wording.
@@ -86,6 +86,8 @@ Touches: §1 goal wording, §3 scope, §7.1 interaction, §7.2 (brush → dots),
 The spike is throwaway: the real app never imports from `spike/`. Its code and tests are the exact record of logic that worked, so each milestone **ports** the pieces below: it reads the spike file, then rewrites it to fit the real structure (Prisma, the api `geo` module, `packages/shared` zod schemas, spec §7 values). This section says why a piece matters; the code says exactly how. Brush code (`coveredSegments`, `computePath`, `paint.ts`, `brush.ts`, the brush parts of `App.tsx`) is **not** carried over.
 
 ### What to port, where, and when
+Milestone numbers follow the spec §15 order of 2026-12-11 (drawing + submission is M5).
+
 | Spike file / symbol | What it holds | Moves to | Milestone |
 |---|---|---|---|
 | `db/Dockerfile` | Postgres 17 + PostGIS 3.7 + pgRouting 4.0.3 + osm2pgrouting + osmium, pinned by digest and package version | Docker Compose database image | M1 |
@@ -94,16 +96,16 @@ The spike is throwaway: the real app never imports from `spike/`. Its code and t
 | `db/scripts/import-roads.sh`, `mapconfig.xml`, `post-import.sql` | clip the SA extract to a metro bbox (osmium), keep `highway` ways, convert to XML (osm2pgrouting reads XML only), `osm2pgrouting` with `mapconfig.xml` choosing the car-routable highway types, then indexes + `ANALYZE` + sanity counts; reuses the clip unless `RECLIP=1`, drops old tables first, deletes intermediates | road import script | M1 |
 | `db/guarded-import.sh` | kills the import if free disk drops below 2 GB | road import script | M1 |
 | `server/src/schemas.ts` `LngLatSchema` | [lng, lat] bounded to South Africa (lng 16–33, lat −35 to −22) | `packages/shared` | M1 |
-| `server/src/schemas.ts` `NodeRouteRequestSchema`, `NodeParamsSchema` | origin, ≤300 dots, optional destination; margin and detour ratio | `packages/shared` (fixed values from spec §7.3, not client params) | M6 |
-| `server/src/geo.ts` `createPool`, `warmUp` | pool of 4 with no idle timeout; `pg_prewarm` of `ways`, `ways_vertices_pgr` and their indexes, and opening every pool connection, before the server listens | api `geo` module + start-up | M1 (warm-up), M6 |
-| `server/src/geo.ts` `computeNodeRoute` | the dots pipeline: one snap query for all points (KNN 8, then geography distance, `ST_LineInterpolatePoint`); drop consecutive identical snaps; per-leg envelopes grown by the margin, inlined into the edges SQL; one `pgr_withPointsVia(..., 'b', directed, strict => false, details => false)` call; legs keyed by `start_vid`; detour and no-path statuses | api `geo` module | M6 |
-| `server/src/geo.ts` `stepCtes` | turns pgRouting rows into geometry, cutting the first and last edge at the pin fractions with `ST_LineSubstring` so the path ends exactly at the pins | api `geo` module | M6 |
-| `server/src/geo.ts` `matchScore` | share of one line within N m of another, used to compare a result with a reference | api tests | M6 |
-| `server/test/nodes.test.ts` | dots every ~500 m reproduce a route ending mid-street; route draws before B; duplicate dot ignored; Albertina Sisulu Rd is one-way **eastbound** (westbound = detour); schema defaults | api tests | M6 |
-| `server/bench/run.ts` | replays recorded routes, reports match and p95 | latency check against the 1 s target | M6 |
-| `fixtures/r1–r3` | 3 real routes (owner, 2026-12-09), each with dots and a checked reference | seed data; regression fixtures | M2, M6 |
-| `web/src/nodes.ts` (+ tests) | pure dot-list operations: `routePoints`, `appendDot`, `insertDot` (leg index → dot index), `moveDot`, `removeDot`, `pointLabel` | `apps/web` | M6 |
-| `web/src/dots.ts` `addDotsLayers`, `useDots` | leg layers (ok / detour / no path), numbered draggable markers, tap a leg (±6 px hit box) to insert, tap a dot to delete, debounce + abort, undo history | `apps/web` drawing flow | M6 |
+| `server/src/schemas.ts` `NodeRouteRequestSchema`, `NodeParamsSchema` | origin, ≤300 dots, optional destination; margin and detour ratio | `packages/shared` (fixed values from spec §7.3, not client params) | M5 |
+| `server/src/geo.ts` `createPool`, `warmUp` | pool of 4 with no idle timeout; `pg_prewarm` of `ways`, `ways_vertices_pgr` and their indexes, and opening every pool connection, before the server listens | api `geo` module + start-up | M1 (warm-up), M5 |
+| `server/src/geo.ts` `computeNodeRoute` | the dots pipeline: one snap query for all points (KNN 8, then geography distance, `ST_LineInterpolatePoint`); drop consecutive identical snaps; per-leg envelopes grown by the margin, inlined into the edges SQL; one `pgr_withPointsVia(..., 'b', directed, strict => false, details => false)` call; legs keyed by `start_vid`; detour and no-path statuses | api `geo` module | M5 |
+| `server/src/geo.ts` `stepCtes` | turns pgRouting rows into geometry, cutting the first and last edge at the pin fractions with `ST_LineSubstring` so the path ends exactly at the pins | api `geo` module | M5 |
+| `server/src/geo.ts` `matchScore` | share of one line within N m of another, used to compare a result with a reference | api tests | M5 |
+| `server/test/nodes.test.ts` | dots every ~500 m reproduce a route ending mid-street; route draws before B; duplicate dot ignored; Albertina Sisulu Rd is one-way **eastbound** (westbound = detour); schema defaults | api tests | M5 |
+| `server/bench/run.ts` | replays recorded routes, reports match and p95 | latency check against the 1 s target | M5 |
+| `fixtures/r1–r3` | 3 real routes (owner, 2026-12-09), each with dots and a checked reference | seed data; regression fixtures | M2, M5 |
+| `web/src/nodes.ts` (+ tests) | pure dot-list operations: `routePoints`, `appendDot`, `insertDot` (leg index → dot index), `moveDot`, `removeDot`, `pointLabel` | `apps/web` | M5 |
+| `web/src/dots.ts` `addDotsLayers`, `useDots` | leg layers (ok / detour / no path), numbered draggable markers, tap a leg (±6 px hit box) to insert, tap a dot to delete, debounce + abort, undo history | `apps/web` drawing flow | M5 |
 | `web/src/App.tsx` middle-drag pan effect | pan with the middle button in any tool; blocks browser autoscroll | `apps/web` map | M2 |
 | `web/src/App.tsx` top + `vite.config.ts` | `setWorkerUrl(…maplibre-gl-worker.mjs?worker&url)` and `worker: { format: 'es' }` (without them the map is blank under Vite) | `apps/web` map setup | M2 |
 | `web/src/index.css` `.map, .map.maplibregl-map` | the map container must win over MapLibre's `position: relative`, or it is 0 px tall | `apps/web` | M2 |
@@ -123,4 +125,4 @@ The spike is throwaway: the real app never imports from `spike/`. Its code and t
 - Keep the downloaded `data/south-africa-latest.osm.pbf` (406 MB) and move it to the real project instead of downloading it again.
 
 ### When the spike can go
-Delete `spike/m0` after M6 ships and every row above has been ported (git history keeps it).
+Delete `spike/m0` after M5 ships and every row above has been ported (git history keeps it).

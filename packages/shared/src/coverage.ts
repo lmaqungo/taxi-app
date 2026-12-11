@@ -10,7 +10,7 @@ export const COVERAGE_BBOX: Bbox = [27.1, -26.97, 29.15, -25.06];
 /** The map may pan this far past the covered region (spec §6 [S]). */
 export const COVERAGE_MARGIN_DEG = 0.1;
 
-/** True when a position lies inside the covered region (spec §7.3.8; enforced from M5/M6). */
+/** True when a position lies inside the covered region (spec §7.3.8; enforced from M4/M5). */
 export function isCovered([lng, lat]: LngLat): boolean {
   const [w, s, e, n] = COVERAGE_BBOX;
   return lng >= w && lng <= e && lat >= s && lat <= n;

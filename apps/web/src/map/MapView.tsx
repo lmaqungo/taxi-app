@@ -49,7 +49,7 @@ export function MapView({ apiKey }: { apiKey: string }) {
       zoom: START.zoom,
       maxBounds: coverageMaxBounds(), // v1 covers Gauteng only (spec §1, §6)
       attributionControl: { compact: false }, // the OSM attribution stays visible (ODbL)
-      // A flat, north-up map: drawing (M6) needs it, and it skips 3D work while panning.
+      // A flat, north-up map: drawing (M5) needs it, and it skips 3D work while panning.
       maxPitch: 0,
       dragRotate: false,
       pitchWithRotate: false,

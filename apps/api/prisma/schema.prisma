@@ -35,7 +35,7 @@ enum SubmissionState {
   @@map("submission_state")
 }
 
-/// Better Auth's core user table (its session/account/verification tables arrive in M4).
+/// Better Auth's core user table (its session/account/verification tables arrive in M3).
 /// `name` is the public, pseudonymous display name; `email` is never public.
 model User {
   id            String   @id
