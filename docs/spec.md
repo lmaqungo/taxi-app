@@ -22,7 +22,7 @@ This app crowdsources a map of taxi routes across the country. People who know a
 ## 2. Users
 
 - **Anonymous visitors:** view the map, search, filter, open route details.
-- **Registered users:** everything above, plus create ranks, submit routes, suggest route updates, vote, and report content.
+- **Registered users:** everything above, plus create, rename and delete ranks, submit routes, suggest route updates, vote, and report content.
 - **Admin [S]:** soft-delete content and handle reports.
 
 Users are pseudonymous. Display names are public, emails never are.
@@ -34,7 +34,8 @@ Users are pseudonymous. Display names are public, emails never are.
 ### v1 (in scope)
 - Public map with routes, search, filters, and a route detail drawer
 - Email + password accounts
-- Rank creation
+- Rank creation with the **Create rank** tool in the drawing toolbar (§7.5). It needs no route
+- Rank editing: any registered user can rename or delete a rank from its marker (§7.6)
 - Route submission by connecting dots along the streets (§7), with street snapping. Routes may start and end at a rank or at the roadside
 - Route updates: suggested changes to an existing route, decided by a timed vote, with a version history
 - Voting on submissions, and route status derived from votes
@@ -59,22 +60,28 @@ All geometry uses **SRID 4326**, with coordinates in **[longitude, latitude]** o
 
 ### Rank
 A taxi rank. Routes often start or end at a rank, but they don't have to: many taxis load and drop off at the roadside.
-- `id`, `name`, `location` (Point), `createdById`, `createdAt`, `deletedAt`
+- `id`, `name`, `location` (Point), `createdById`, `createdAt`, `updatedAt`, `deletedAt`
+- `name`: trimmed, inner whitespace collapsed, 3–60 characters, at least one letter, no control characters [S]. Names need not be unique.
+
+### RankChange
+A log of rank renames and deletes, because any registered user may make them (§7.6). It counts towards the daily limit (§9) and lets admins see and undo vandalism. Never shown publicly.
+- `id`, `rankId`, `userId`, `kind` (`rename` or `delete`), `oldName`, `newName` (for a rename), `createdAt`
 
 ### Route
 A taxi route in one direction. A Route is a container for its submissions: exactly one is **current** (the version everyone sees), others may be **pending** updates, and former current versions form its **version history**. Its endpoints are those of its current submission.
 - `id`, `currentSubmissionId`, `roundStartedAt` and `roundEndsAt` (when the open review round opened and when it closes; both empty when no round is open), `createdAt`
-- Display name is derived from the current submission: `"{origin} → {destination}"`. A rank endpoint uses the rank's name. A roadside endpoint uses the name of the nearest street in the road data, e.g. "Main Reef Rd (roadside)" [S].
+- Display name is derived from the current submission: `"{origin} → {destination}"`. A rank endpoint uses the rank's name. A roadside endpoint uses its label (below), or by default the name of the nearest street in the road data: "Main Reef Rd roadside pickup" for an origin, "Main Reef Rd roadside drop-off" for a destination [S].
 
 ### Submission
 One user's proposed version of a Route: either the submission that created it, or a route update. Votes attach to submissions.
 - `id`, `routeId`, `authorId`
 - `state`: `current`, `pending` (a route update in an open review round) or `history` (a former current version)
-- `origin`, `destination` (Point): where the route starts and ends, snapped to the street
-- `originRankId`, `destinationRankId` (optional): set when that endpoint is a rank, empty for a roadside endpoint
+- `origin`, `destination` (Point): where the route starts and ends, snapped to the street. They are the route's first and last dots (§7.2)
+- `originRankId`, `destinationRankId` (optional): set when that endpoint is a rank (its dot was placed by tapping the rank's marker, §7.2), empty for a roadside endpoint
+- `originLabel`, `destinationLabel` (optional, short free text): the user's name for a roadside endpoint, replacing the default street name (§7.2). Empty when that endpoint is a rank
 - `replacedAt` (set when the submission moves to history)
 - `geometry` (LineString): the computed street path, ordered from origin to destination
-- `dots` (MultiPoint, in order, may be empty): the dots the user placed between origin and destination, as tapped. Kept so the path can be recomputed if the road data changes [S]
+- `dots` (MultiPoint, in order, may be empty): the dots between the first and the last, as tapped. Kept so the path can be recomputed if the road data changes [S]
 - `nickname` (optional, short free text, e.g. "via Main Reef Rd")
 - `operatingStart`, `operatingEnd` (optional local times, SAST)
 - `operatingNote` (optional free text, e.g. "weekdays only")
@@ -97,10 +104,10 @@ OSM roads imported with `osm2pgrouting` into pgRouting tables. Application code 
 These must always hold. Enforce them in the database where possible, and in the API otherwise.
 
 **Routes, endpoints and ranks**
-1. Every submission has an origin and a destination. Each one is either a **roadside point** or attached to a **rank**. Ranks are optional. The origin and destination are at least **50 m** apart [S], and if both are ranks they are different ranks.
+1. Every submission has an origin and a destination. Each one is either a **roadside point** or attached to a **rank**. Ranks are optional. The origin and destination are at least **50 m** apart [S], and if both are ranks they are different ranks. An endpoint is a rank when the route's first or last dot was placed by tapping that rank's marker (§7.2); otherwise it is roadside.
 2. A Route is **one-directional**. A→B and B→A are different Routes.
 3. Routes are **not unique by their endpoints**. Several Routes may share endpoints or streets. The app doesn't merge or block look-alike routes: users sort them out through voting, route updates and reports, as a crowdsourced map.
-4. When a user creates a rank within **150 m** [S] of an existing rank, the UI first offers the existing rank. Creating a duplicate anyway is allowed but needs an explicit confirmation.
+4. When a user creates a rank within **150 m** [S] of an existing rank, the UI first offers the existing rank. Creating a duplicate anyway is allowed but needs an explicit confirmation. Any registered user can rename or delete a rank (§7.6). A rank that any submission (not soft-deleted) starts or ends at can't be deleted; it can still be renamed.
 
 **Route updates and versions**
 5. A Route always has exactly **one current submission**. The map shows the current submission by default.
@@ -137,7 +144,7 @@ These must always hold. Enforce them in the database where possible, and in the 
 - **Clicking a route** opens a **bottom drawer** with: origin → destination, operating times (or "unknown"), fare with its reported date, status, net votes, vote buttons, a report button, and a **"Suggest a route update"** button.
   - While a review round is open, the drawer shows when it closes and lets the user **toggle between the current submission and each pending update**. The selected one is previewed on the map, with its own vote buttons.
   - The **version history** lists former current versions (date and author), each of which can be previewed on the map.
-- Rank markers appear from zoom 13 [S]. Tapping a rank lists the routes whose current submission starts or ends there.
+- Rank markers appear from zoom 13 [S]. Tapping a rank when no drawing tool is active opens the **rank dialog**: its name, rename and delete for registered users (§7.6), and the routes whose current submission starts or ends there (from M6).
 - The map can't be panned beyond the covered region (MapLibre `maxBounds`: the coverage bbox (§10) plus a **0.1°** margin [S]).
 
 ---
@@ -146,47 +153,62 @@ These must always hold. Enforce them in the database where possible, and in the 
 
 ### 7.1 Interaction
 1. A registered user taps the **"+" button** in a corner of the map.
-2. The **drawing toolbar** slides up from the bottom. It contains add dots, origin pin, destination pin, undo, clear, cancel, and confirm (disabled at first).
-3. Adding dots requires **zoom ≥ 14** [S]. At lower zoom levels the tool is disabled and a hint says "zoom in to add dots".
-4. The user places **origin** and **destination** pins. Each pin becomes a roadside endpoint by default. If an existing rank is within **50 m** [S], the app offers to attach the pin to it. The user can also create a new rank at the pin (rule 4).
-5. With add dots active, the user **taps the streets the taxi takes, in order**, from the origin towards the destination (§7.2). Dots may be placed before or after the pins.
-6. **Live legs:** **150 ms** [S] after each change, the origin, dots and destination are sent to the server, which returns the street path for every **leg** (the stretch between two consecutive points, §7.3). Each leg is drawn as soon as its two points exist, before the destination is placed.
+2. The **drawing toolbar** slides up from the bottom. It contains create rank (§7.5), add dots, undo, clear, cancel, and confirm (disabled at first). There are no separate origin or destination tools: the first dot is the origin and the last dot is the destination.
+3. Adding dots and placing a rank require **zoom ≥ 14** [S]. At lower zoom levels those tools are disabled and a hint asks the user to zoom in.
+4. Each end of the route is a rank or the roadside. To start or end at a rank, the user taps the rank's marker in add-dots mode (§7.2). An end that isn't a rank is roadside, labelled by default from the nearest street (§4); the user can tap that end to relabel it.
+5. With add dots active, the user **taps the streets the taxi takes, in order**, from the origin to the destination (§7.2).
+6. **Live legs:** **150 ms** [S] after each change, the dots are sent to the server, which returns the street path for every **leg** (the stretch between two consecutive dots, §7.3). Each leg is drawn as soon as its two dots exist.
    - **OK leg:** drawn in the Uber style.
    - **Detour leg:** a leg much longer than the straight line between its points (§7.3) is drawn in a warning style, with a message such as "714 m of road for 484 m straight — if the taxi doesn't go that way, tap the leg to add a dot". It is a hint, not an error: it doesn't block confirm.
    - **No-path leg:** when there is no legal way between two points (for example against a one-way street), the leg is drawn as a dashed straight line and a message says "no legal way between dots N and N+1 — move a dot or add one".
-7. Once both pins are placed and every leg has a path, **confirm becomes enabled**. A no-path leg keeps it disabled.
+7. Once there are at least two dots and every leg has a path, **confirm becomes enabled**. A no-path leg keeps it disabled.
 8. When the user confirms, the **details form** appears: nickname, operating times, operating note, fare. All fields are optional.
 9. The user saves. The server recomputes the path from the submitted points (rule 10). The app creates a new Route with this submission as its current submission. To change an existing route, the user suggests a route update instead (§7.4).
 
 ### 7.2 Dots
 - **Tap a street** to add a dot at the end of the route.
+- **Tap a rank marker** to add a dot at that rank. As the first or last dot, it makes that end of the route the rank (rule 1); in between, it is an ordinary dot.
 - **Tap a leg** to insert a dot into that leg, between its two points. This is how a wrong leg is fixed: the new dot pulls it onto the right street.
 - **Drag a dot** to move it. **Tap a dot** to delete it.
-- **Undo** reverts the last dot change (add, insert, move or delete). **Clear** removes the dots, both pins and the computed route.
+- The first and last dots are drawn as **A** (origin) and **B** (destination). **Tapping a roadside end** offers to relabel it or delete it.
+- **Undo** reverts the last dot change (add, insert, move, delete or relabel). **Clear** removes the dots, their labels and the computed route.
 - Dots are numbered on the map, in route order, so messages can name a leg ("dots 13 → 14").
 - Dots can be placed anywhere; the server snaps them to the street (§7.3). At most **300 dots** per route [S].
 - Typical use (M0): a dot every 250–500 m, stretching to 1.5–2.5 km on long straight roads.
 
 ### 7.3 Path computation (server, PostGIS + pgRouting)
-1. **Snapping:** every point (origin, dots, destination) snaps to the nearest routable street: the 8 nearest streets by index, then the closest by metric distance. The point lands **on the street at the tap position**, not at the nearest junction, so the path starts and ends exactly at the pins. A dot that snaps to the same spot as the previous point is ignored.
+1. **Snapping:** every dot, including a dot at a rank, snaps to the nearest routable street: the 8 nearest streets by index, then the closest by metric distance. The point lands **on the street at the tap position**, not at the nearest junction, so the path starts and ends exactly at the first and last dots. A dot that snaps to the same spot as the previous dot is ignored.
 2. **Legs:** the path runs through the snapped points in order (`pgr_withPointsVia`, directed, respecting one-way streets), as the shortest path for each leg. Each leg's search is limited to the box around its two points grown by **300 m** [S].
 3. **Leg status:** a leg is **ok**, **detour** when its road length is more than **1.4×** the straight-line distance between its points **and** more than **100 m** longer [S], or **no path** when no legal way exists.
 4. **Acceptance:** the route is valid only if every leg has a path. The full path is the legs joined in order.
 5. **Routable roads:** car-accessible OSM highway types, including `service`. Exclude footways, paths, cycleways and steps.
 6. **Bounds:** reject a route longer than **150 km** [S]. Target **p95 < 1 s** for a route of 30 km or less.
 7. **Incremental updates [S]:** while the user edits, only the legs next to a changed dot are recomputed, so each change costs about the same however long the route is. The save request always recomputes the whole route.
-8. **Coverage:** the server rejects any origin, dot, destination or rank outside the covered region (§10) with "This area isn't covered yet."
+8. **Coverage:** the server rejects any dot or rank outside the covered region (§10) with "This area isn't covered yet."
 
 These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `spike/m0/FINDINGS.md`): all 3 were correct as first entered, with server p95 140–286 ms for 4–12 km.
 
 ### 7.4 Route updates
 1. A registered user selects a route and taps **"Suggest a route update"** in the detail drawer.
-2. The drawing toolbar opens as in §7.1. The current route is cleared from the drawing view, so the user can define the new version from scratch: place the origin and destination pins (rank or roadside), add dots, and confirm. The pins start empty [S].
+2. The drawing toolbar opens as in §7.1. The current route is cleared from the drawing view, so the user can define the new version from scratch: add dots (starting or ending at a rank by tapping its marker) and confirm. The drawing starts empty [S].
 3. The details form is pre-filled from the current submission and can be changed [S].
 4. Saving creates a **pending update** attached to the original Route (rule 6). It opens a review round, or joins the round that is already open (rule 7).
 5. During the round, users toggle between the current submission and the pending updates in the drawer and vote for the most accurate one.
 6. When the round closes, the winner becomes the route's current submission and the default everyone sees. The replaced version goes into the version history, and the losing updates are removed (rule 7).
 7. Rounds close at their `roundEndsAt` time. A periodic job closes due rounds, and a due round is also closed when its route is read, so a late job never shows a stale result [S].
+
+### 7.5 Creating a rank
+A rank is a contribution of its own: a user can add one without drawing a route.
+1. In the drawing toolbar (§7.1), the user selects **Create rank** and taps the map where taxis load (zoom ≥ 14).
+2. If ranks exist within **150 m** (rule 4), they are listed first, with their distances. Choosing one ends the flow without creating anything. Creating a new rank anyway needs an explicit confirmation.
+3. The user names the rank (§4) and saves. The rank appears on the map at once. Cancelling the toolbar afterwards keeps the rank.
+4. The server checks the name, the coverage (§7.3.8), the daily limit (§9) and rule 4 again.
+
+### 7.6 Editing a rank
+1. With no drawing tool active (on the map, or with the toolbar open and nothing selected), the user taps a rank marker. The rank dialog opens (§6). With Create rank active, a tap places a new rank instead; in add-dots mode it adds a dot at the rank (§7.2).
+2. A signed-out user sees the name only. A registered user can **rename** the rank (same name rules, §4) or **delete** it after confirming. Deleting is a soft delete: the rank leaves the map.
+3. A rank that any submission starts or ends at can't be deleted (rule 4): the dialog says how many routes use it.
+4. Every rename and delete is logged as a RankChange (§4) and counts towards the daily limit (§9).
 
 ---
 
@@ -214,8 +236,8 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 - **Better Auth**, with only email + password enabled in v1. Social providers are added later through configuration.
 - Email verification is required before launch. It may be skipped in local development [S]. Email verification and password reset are built before launch, once an email provider is chosen (§14); v1 development runs without them.
 - **Display names** are public pseudonyms: 3–30 characters (letters, digits, spaces, `.` `_` `-`), no `@`, unique ignoring case [S]. The email is private and never shown to other users.
-- **Rate limits [S]:** 10 submissions (new routes and route updates together) per user per day, 200 votes per user per day, 20 ranks per user per day, and per IP on auth endpoints: 5 sign-in and 5 sign-up attempts per minute, 60 other auth requests per minute.
-- Any registered user can report a rank or submission. Admins review reports and soft-delete content.
+- **Rate limits [S]:** 10 submissions (new routes and route updates together) per user per day, 200 votes per user per day, 20 ranks per user per day, 5 rank changes (renames and deletes together) per user per day, and per IP on auth endpoints: 5 sign-in and 5 sign-up attempts per minute, 60 other auth requests per minute.
+- Any registered user can report a rank or submission. Admins review reports and soft-delete content, and use the RankChange log to undo rank vandalism.
 - No user location is stored. Map positions are only ever ones the user explicitly placed.
 
 ---
@@ -288,7 +310,7 @@ Work through these in order. The order was changed on 2026-12-11 so routes can b
 - [x] M1 — Scaffold (2026-12-10)
 - [x] M2 — Public map (2026-12-10)
 - [x] M3 — Accounts (2026-12-11)
-- [ ] M4 — Ranks
+- [x] M4 — Ranks (2026-12-11)
 - [ ] M5 — Drawing + submission
 - [ ] M6 — Detail drawer + search/filter
 - [ ] M7 — Voting, status and route updates
@@ -316,12 +338,13 @@ Better Auth with email + password, session handling, pseudonymous display names,
 *Outcome (2026-12-11):* met. Better Auth (email + password) stores users, sessions and accounts in Postgres through Prisma; `GET /api/me` is the first protected endpoint, and `requireUser` guards the ones to come. Display names are citext and unique ignoring case. Sessions store no IP address or user agent. The auth rate limits hold per IP, read from the socket address so a client can't spoof it, and the CSRF origin check is on in every environment. Email (verification, password reset) is deferred until a provider is chosen. `pnpm db:seed` adds a local dev account (`dev@seed.invalid`).
 
 **M4 — Ranks**
-Create rank, proximity prompt (rule 4).
+The Create rank tool (§7.5) and its proximity prompt (rule 4), and renaming and deleting ranks from their markers (§7.6). The "+" button and the drawing toolbar ship here with Create rank only; M5 adds add dots, undo, legs, confirm and save.
 *Done when:* rule 4 behaves as specified, and new ranks appear on the map.
+*Outcome (2026-12-11):* met. Signed-in users tap "+" to open the drawing toolbar, which has the Create rank tool (from z14) and Cancel; M5 adds the drawing tools. A tap places the new rank. If ranks exist within 150 m they are offered first ("That's the one" shows that rank and creates nothing), and a duplicate needs a ticked confirmation; the server enforces this too (`POST /api/ranks` returns 409 with the nearby ranks unless `confirmDuplicate` is set). `GET /api/ranks/nearby` measures distances in metres. Ranks outside the coverage bbox are refused, and the limit of 20 ranks per user per day applies from M4. The api's own write endpoints now refuse requests from other origins (CSRF). The new rank appears on the map straight away. Tapping a rank marker with no tool active opens the rank dialog, where any registered user can rename the rank or delete it (a soft delete, refused while a route uses the rank); every change is logged in `rank_change` and limited to 5 per user per day. A first build created ranks from route origin/destination pins; the owner replaced it on 2026-12-11 with the separate Create rank tool (§7.5) and endpoints taken from the first and last dots (§7.1, §7.2).
 
 **M5 — Drawing + submission**
-The full flow from §7, using the values validated in M0, including incremental leg updates (§7.3.7).
-*Done when:* a logged-in user can place pins (rank or roadside), add, insert, move and delete dots, see each leg, confirm, fill in details and save a new route; a no-path leg blocks confirm and a detour leg shows its warning; rules 1 and 9–14 are enforced on the server; Playwright covers the happy path and the no-path path.
+The full flow from §7, using the values validated in M0, including incremental leg updates (§7.3.7), and the endpoint labels (a migration).
+*Done when:* a logged-in user can add, insert, move and delete dots, start or end a route at a rank by tapping its marker or at the roadside, relabel a roadside end, see each leg, confirm, fill in details and save a new route; a no-path leg blocks confirm and a detour leg shows its warning; rules 1 and 9–14 are enforced on the server; Playwright covers the happy path and the no-path path.
 
 **M6 — Detail drawer + search/filter**
 Drawer from §6, search from §8 (places, ranks and routes), and every filter except status, which needs the votes from M7.
