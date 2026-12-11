@@ -1,11 +1,21 @@
 import type pg from 'pg';
+import { createApp } from '../src/app.ts';
+import { createAuth } from '../src/auth.ts';
 import { createPool, createPrisma } from '../src/db.ts';
 import { loadEnv } from '../src/env.ts';
 
 export function testDb() {
-  const pool = createPool(loadEnv().databaseUrl);
+  const env = loadEnv();
+  const pool = createPool(env.databaseUrl);
   const prisma = createPrisma(pool);
-  return { pool, prisma };
+  return { pool, prisma, env };
+}
+
+/** The api over the test database. Auth rate limits are off unless a test asks for them. */
+export function testApp({ rateLimit = false }: { rateLimit?: boolean } = {}) {
+  const { pool, prisma, env } = testDb();
+  const auth = createAuth({ prisma, secret: env.betterAuthSecret, baseURL: env.betterAuthUrl, rateLimit });
+  return { pool, prisma, auth, app: createApp({ pool, auth }) };
 }
 
 /** Runs `fn` in a transaction that is always rolled back, so tests leave no rows behind. */

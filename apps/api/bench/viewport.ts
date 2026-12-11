@@ -5,6 +5,7 @@
 import type { AddressInfo } from 'node:net';
 import { MAX_BBOX_SPAN_DEG, RoutesResponseSchema, type Bbox } from '@taxi/shared';
 import { createApp } from '../src/app.ts';
+import { createAuth } from '../src/auth.ts';
 import { createPool, createPrisma } from '../src/db.ts';
 import { loadEnv } from '../src/env.ts';
 import { deleteRoutes, insertSyntheticRoutes } from '../src/geo/seed.ts';
@@ -28,10 +29,12 @@ function requestBox(center: [number, number], zoom: number): Bbox {
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)]!;
 
-const pool = createPool(loadEnv().databaseUrl);
+const env = loadEnv();
+const pool = createPool(env.databaseUrl);
 const prisma = createPrisma(pool);
+const auth = createAuth({ prisma, secret: env.betterAuthSecret, baseURL: env.betterAuthUrl });
 await warmUp(pool, { info: () => undefined, warn: console.warn });
-const data = await seed(pool, prisma);
+const data = await seed(pool, prisma, auth);
 await prisma.user.upsert({ where: { id: BENCH_USER.id }, create: BENCH_USER, update: {} });
 
 const routeIds = await insertSyntheticRoutes(pool, {
@@ -41,7 +44,7 @@ const routeIds = await insertSyntheticRoutes(pool, {
   authorId: BENCH_USER.id,
 });
 await pool.query('ANALYZE submission');
-const server = createApp({ pool }).listen(0);
+const server = createApp({ pool, auth }).listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 try {

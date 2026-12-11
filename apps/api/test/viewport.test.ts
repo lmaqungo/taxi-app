@@ -4,14 +4,12 @@ import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RanksResponseSchema, RoutesResponseSchema, type Bbox, type LngLat } from '@taxi/shared';
-import { createApp } from '../src/app.ts';
 import { insertTestRank, insertTestRoute, insertTestSubmission } from '../src/geo/testing.ts';
 import { ranksInBbox, routesInBbox } from '../src/geo/viewport.ts';
-import { inRollback, testDb } from './helpers.ts';
+import { inRollback, testApp } from './helpers.ts';
 
-const { pool, prisma } = testDb();
-const app = createApp({ pool });
-const author = { id: `test-${randomUUID()}`, name: 'Test author', email: `${randomUUID()}@example.test` };
+const { pool, prisma, app } = testApp();
+const author = { id: `test-${randomUUID()}`, name: `Test author ${randomUUID()}`, email: `${randomUUID()}@example.test` };
 
 // A box in the Karoo, far from the seed data, so other rows never land in it.
 const BOX: Bbox = [22.0, -32.0, 22.1, -31.9];

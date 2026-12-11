@@ -2,14 +2,12 @@
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { RanksResponseSchema, RoutesResponseSchema, type Bbox } from '@taxi/shared';
-import { createApp } from '../src/app.ts';
 import { insertSyntheticRoutes } from '../src/geo/seed.ts';
 import { routesInBbox } from '../src/geo/viewport.ts';
 import { SEED_USER, seed } from '../src/seed.ts';
-import { inRollback, testDb } from './helpers.ts';
+import { inRollback, testApp } from './helpers.ts';
 
-const { pool, prisma } = testDb();
-const app = createApp({ pool });
+const { pool, prisma, auth, app } = testApp();
 
 // North-west Johannesburg: Cosmo City, Northgate, Fourways.
 const SEED_AREA: Bbox = [27.9, -26.08, 28.02, -26.0];
@@ -31,14 +29,14 @@ async function counts() {
 
 describe('seed', () => {
   it('can run twice without adding rows', async () => {
-    await seed(pool, prisma);
+    await seed(pool, prisma, auth);
     const before = await counts();
-    await seed(pool, prisma);
+    await seed(pool, prisma, auth);
     expect(await counts()).toEqual(before);
   });
 
   it('shows r1–r3 on the map, each path running from its origin to its destination (rule 9)', async () => {
-    const data = await seed(pool, prisma);
+    const data = await seed(pool, prisma, auth);
     const res = await request(app).get('/api/routes').query({ bbox: SEED_AREA.join(',') }).expect(200);
     const fc = RoutesResponseSchema.parse(res.body);
 
@@ -52,7 +50,7 @@ describe('seed', () => {
   });
 
   it('puts the four ranks on the map, with rank endpoints on their routes', async () => {
-    const data = await seed(pool, prisma);
+    const data = await seed(pool, prisma, auth);
     const res = await request(app).get('/api/ranks').query({ bbox: SEED_AREA.join(',') }).expect(200);
     const names = RanksResponseSchema.parse(res.body).features.map((f) => f.properties.name);
     expect(names).toEqual(expect.arrayContaining(['Northgate Mall', 'Cosmo City Ext 8', 'Fourways Mall', 'Cosmo City Ext 0']));
@@ -70,7 +68,7 @@ describe('seed', () => {
 describe('insertSyntheticRoutes (bench)', () => {
   it('copies template routes into the box as current submissions', () =>
     inRollback(pool, async (client) => {
-      const data = await seed(pool, prisma);
+      const data = await seed(pool, prisma, auth);
       const box: Bbox = [22.0, -32.0, 22.5, -31.5];
       const ids = await insertSyntheticRoutes(client, {
         templateSubmissionIds: data.routes.map((r) => r.submissionId),

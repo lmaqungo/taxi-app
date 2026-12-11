@@ -1,13 +1,21 @@
 // Seed data for local development and tests (spec §15 M2): the real M0 routes r1–r3
-// and their ranks, from prisma/seed/routes.json. Idempotent: fixed ids, upserted.
+// and their ranks, from prisma/seed/routes.json, plus a dev account to sign in with.
+// Idempotent: fixed ids, upserted.
 import { readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { z } from 'zod';
 import { LngLatSchema } from '@taxi/shared';
+import type { Auth } from './auth.ts';
 import type { PrismaClient } from './generated/prisma/client.ts';
 import { upsertSeedRank, upsertSeedRoute } from './geo/seed.ts';
 
 export const SEED_USER = { id: 'seed-user-1', name: 'Seed', email: 'seed-1@seed.invalid' } as const;
+
+/**
+ * A local development account, so later milestones can be tried without signing up
+ * each time. Seed data is for development and tests only, never production.
+ */
+export const DEV_ACCOUNT = { name: 'Dev', email: 'dev@seed.invalid', password: 'dev-password-local-only' } as const;
 
 const EndpointSchema = z.object({ rankId: z.uuid().nullable(), note: z.string().optional() });
 
@@ -34,9 +42,12 @@ export function loadSeedFile(): SeedFile {
   return SeedFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
 }
 
-export async function seed(pool: pg.Pool, prisma: PrismaClient): Promise<SeedFile> {
+export async function seed(pool: pg.Pool, prisma: PrismaClient, auth: Auth): Promise<SeedFile> {
   const data = loadSeedFile();
   await prisma.user.upsert({ where: { id: SEED_USER.id }, create: SEED_USER, update: SEED_USER });
+  if (!(await prisma.user.findUnique({ where: { email: DEV_ACCOUNT.email }, select: { id: true } }))) {
+    await auth.api.signUpEmail({ body: { ...DEV_ACCOUNT } });
+  }
 
   const client = await pool.connect();
   try {

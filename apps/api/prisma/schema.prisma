@@ -35,11 +35,13 @@ enum SubmissionState {
   @@map("submission_state")
 }
 
-/// Better Auth's core user table (its session/account/verification tables arrive in M3).
-/// `name` is the public, pseudonymous display name; `email` is never public.
+/// Better Auth's user table (spec §9). Its models below were generated with Better Auth's
+/// CLI (`auth generate`) and restyled. `name` is the public, pseudonymous display name:
+/// citext, so it is unique ignoring case. `email` is never public. `role` is never
+/// settable through the api.
 model User {
   id            String   @id
-  name          String
+  name          String   @unique @db.Citext
   email         String   @unique
   emailVerified Boolean  @default(false) @map("email_verified")
   image         String?
@@ -47,6 +49,8 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  sessions        Session[]
+  accounts        Account[]
   ranks           Rank[]
   submissions     Submission[]
   votes           Vote[]
@@ -54,6 +58,60 @@ model User {
   resolvedReports Report[]     @relation("resolver")
 
   @@map("user")
+}
+
+/// A signed-in browser. No IP address or user agent is stored (spec §9: no user location):
+/// the columns exist because Better Auth's schema has them, and stay null.
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+/// A way to sign in. Email + password only in v1 (`provider_id = 'credential'`, `password`
+/// holds the hash); the token columns are for social providers later.
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+/// Email verification and password reset tokens. Unused until email is built (spec §9).
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verification")
 }
 
 model Rank {

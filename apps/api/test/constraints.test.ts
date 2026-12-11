@@ -7,8 +7,8 @@ import { insertTestRank, insertTestRoute, insertTestSubmission } from '../src/ge
 import { expectViolation, inRollback, testDb } from './helpers.ts';
 
 const { pool, prisma } = testDb();
-const author = { id: `test-${randomUUID()}`, name: 'Test author', email: `${randomUUID()}@example.test` };
-const voter = { id: `test-${randomUUID()}`, name: 'Test voter', email: `${randomUUID()}@example.test` };
+const author = { id: `test-${randomUUID()}`, name: `Test author ${randomUUID()}`, email: `${randomUUID()}@example.test` };
+const voter = { id: `test-${randomUUID()}`, name: `Test voter ${randomUUID()}`, email: `${randomUUID()}@example.test` };
 
 beforeAll(async () => {
   // Users are created with Prisma (exercising the client on the shared pool) and

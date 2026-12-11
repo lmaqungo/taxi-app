@@ -1,17 +1,30 @@
+import { toNodeHandler } from 'better-auth/node';
 import express from 'express';
 import type pg from 'pg';
 import type { HealthResponse } from '@taxi/shared';
+import { CLIENT_IP_HEADER, type Auth } from './auth.ts';
 import { dbHealth } from './geo/index.ts';
 import { errorHandler, notFound } from './http.ts';
+import { meRouter } from './routes/me.ts';
 import { viewportRouter } from './routes/viewport.ts';
 
 export interface AppDeps {
   pool: pg.Pool;
+  auth: Auth;
 }
 
-export function createApp({ pool }: AppDeps): express.Express {
+export function createApp({ pool, auth }: AppDeps): express.Express {
   const app = express();
   app.disable('x-powered-by');
+
+  // Better Auth parses its own bodies, so it is mounted before express.json(). It reads
+  // the client IP (for its rate limits) from a header only this server sets. `req.ip`
+  // is the socket address; behind a hosting proxy, set Express's `trust proxy` then.
+  app.all('/api/auth/{*splat}', (req, _res, next) => {
+    req.headers[CLIENT_IP_HEADER] = req.ip ?? '';
+    next();
+  }, toNodeHandler(auth));
+
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', async (_req, res) => {
@@ -19,6 +32,7 @@ export function createApp({ pool }: AppDeps): express.Express {
     res.json(body);
   });
   app.use('/api', viewportRouter(pool));
+  app.use('/api', meRouter(auth));
 
   app.use(notFound);
   app.use(errorHandler);

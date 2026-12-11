@@ -1,12 +1,10 @@
 import { HealthResponseSchema } from '@taxi/shared';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.ts';
 import { warmUp } from '../src/geo/index.ts';
-import { testDb } from './helpers.ts';
+import { testApp } from './helpers.ts';
 
-const { pool } = testDb();
-const app = createApp({ pool });
+const { pool, app } = testApp();
 
 afterAll(() => pool.end());
 
