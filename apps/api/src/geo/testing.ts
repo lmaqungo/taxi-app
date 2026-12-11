@@ -1,6 +1,6 @@
 // Test-only fixture inserts. They live in the `geo` module so that tests never write
 // spatial SQL anywhere else. Not for application code: the real rank and submission
-// writes (snapping, path computation) arrive in M4 and M5.
+// writes are `geo/ranks.ts` and (from M5) the submission path computation.
 import type { LngLat } from '@taxi/shared';
 import type { Queryable } from './index.ts';
 

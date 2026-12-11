@@ -10,7 +10,7 @@ const prisma = createPrisma(pool);
 const auth = createAuth({ prisma, secret: env.betterAuthSecret, baseURL: env.betterAuthUrl });
 await warmUp(pool, console);
 
-const server = createApp({ pool, auth }).listen(env.port, () => {
+const server = createApp({ pool, prisma, auth }).listen(env.port, () => {
   console.info(`api: listening on http://localhost:${env.port}`);
 });
 

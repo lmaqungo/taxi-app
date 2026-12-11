@@ -27,6 +27,13 @@ enum Role {
   @@map("role")
 }
 
+enum RankChangeKind {
+  rename
+  delete
+
+  @@map("rank_change_kind")
+}
+
 enum SubmissionState {
   current // the version everyone sees; exactly one per route
   pending // a route update in an open review round
@@ -56,6 +63,7 @@ model User {
   votes           Vote[]
   reports         Report[]     @relation("reporter")
   resolvedReports Report[]     @relation("resolver")
+  rankChanges     RankChange[]
 
   @@map("user")
 }
@@ -120,17 +128,39 @@ model Rank {
   location    Unsupported("geometry(Point, 4326)")
   createdById String                               @map("created_by_id")
   createdAt   DateTime                             @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The default covers rows inserted by the geo module's raw SQL.
+  updatedAt   DateTime                             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt   DateTime?                            @map("deleted_at") @db.Timestamptz(3)
 
   createdBy     User         @relation(fields: [createdById], references: [id])
   originOf      Submission[] @relation("originRank")
   destinationOf Submission[] @relation("destinationRank")
   reports       Report[]
+  changes       RankChange[]
 
   @@index([location], type: Gist)
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([createdById])
   @@map("rank")
+}
+
+/// A rename or delete of a rank by a registered user (spec §4, §7.6). Never public.
+/// CHECK rank_change_new_name: new_name is set exactly when kind = 'rename'.
+model RankChange {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  rankId    String         @map("rank_id") @db.Uuid
+  userId    String         @map("user_id")
+  kind      RankChangeKind
+  oldName   String         @map("old_name")
+  newName   String?        @map("new_name")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  rank Rank @relation(fields: [rankId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([rankId])
+  @@index([userId, createdAt])
+  @@map("rank_change")
 }
 
 /// A one-directional route: a container for its submissions (rule 2, 5).

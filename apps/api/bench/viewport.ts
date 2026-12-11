@@ -44,7 +44,7 @@ const routeIds = await insertSyntheticRoutes(pool, {
   authorId: BENCH_USER.id,
 });
 await pool.query('ANALYZE submission');
-const server = createApp({ pool, auth }).listen(0);
+const server = createApp({ pool, prisma, auth }).listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 try {

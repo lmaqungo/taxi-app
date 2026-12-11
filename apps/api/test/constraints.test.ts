@@ -159,3 +159,26 @@ describe('Prisma client on the shared pool', () => {
     expect(typeof (await prisma.rank.count())).toBe('number');
   });
 });
+
+describe('rank change log (§4 RankChange)', () => {
+  const log = (client: pg.PoolClient, rankId: string, kind: string, newName: string | null) =>
+    client.query(
+      `INSERT INTO rank_change (id, rank_id, user_id, kind, old_name, new_name)
+       VALUES (gen_random_uuid(), $1, $2, $3::rank_change_kind, 'Old name', $4)`,
+      [rankId, author.id, kind, newName],
+    );
+
+  it('accepts a rename with its new name and a delete without one', () =>
+    inRollback(pool, async (client) => {
+      const rankId = await insertTestRank(client, { name: 'Logged', location: [28.0473, -26.2041], createdById: author.id });
+      await log(client, rankId, 'rename', 'New name');
+      await log(client, rankId, 'delete', null);
+    }));
+
+  it('rejects a rename without a new name, and a delete with one', () =>
+    inRollback(pool, async (client) => {
+      const rankId = await insertTestRank(client, { name: 'Logged', location: [28.0473, -26.2041], createdById: author.id });
+      await expectViolation(client, 'rank_change_new_name', () => log(client, rankId, 'rename', null));
+      await expectViolation(client, 'rank_change_new_name', () => log(client, rankId, 'delete', 'New name'));
+    }));
+});

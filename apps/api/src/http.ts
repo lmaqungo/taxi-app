@@ -23,6 +23,24 @@ export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.ou
   return result.data;
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * CSRF guard for the api's own writes (Better Auth checks its own routes): a request
+ * that can change data must come from the web app's origin. Browsers always send
+ * `Origin` on such requests, so a missing one is refused too.
+ */
+export function sameOrigin(appOrigin: string): RequestHandler {
+  const allowed = new URL(appOrigin).origin;
+  return (req, _res, next) => {
+    if (SAFE_METHODS.has(req.method) || req.headers.origin === allowed) {
+      next();
+      return;
+    }
+    next(new HttpError(403, 'cross-origin request refused'));
+  };
+}
+
 export const notFound: RequestHandler = (_req, res) => {
   res.status(404).json({ error: 'not found' });
 };

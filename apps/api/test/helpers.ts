@@ -15,7 +15,7 @@ export function testDb() {
 export function testApp({ rateLimit = false }: { rateLimit?: boolean } = {}) {
   const { pool, prisma, env } = testDb();
   const auth = createAuth({ prisma, secret: env.betterAuthSecret, baseURL: env.betterAuthUrl, rateLimit });
-  return { pool, prisma, auth, app: createApp({ pool, auth }) };
+  return { pool, prisma, auth, app: createApp({ pool, prisma, auth }) };
 }
 
 /** Runs `fn` in a transaction that is always rolled back, so tests leave no rows behind. */
