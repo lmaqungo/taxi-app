@@ -78,13 +78,14 @@ One user's proposed version of a Route: either the submission that created it, o
 - `state`: `current`, `pending` (a route update in an open review round) or `history` (a former current version)
 - `origin`, `destination` (Point): where the route starts and ends, snapped to the street. They are the route's first and last dots (§7.2)
 - `originRankId`, `destinationRankId` (optional): set when that endpoint is a rank (its dot was placed by tapping the rank's marker, §7.2), empty for a roadside endpoint
-- `originLabel`, `destinationLabel` (optional, short free text): the user's name for a roadside endpoint, replacing the default street name (§7.2). Empty when that endpoint is a rank
+- `originLabel`, `destinationLabel` (optional, short free text, 1–60 characters [S]): the user's name for a roadside endpoint, replacing the default street name (§7.2). Empty when that endpoint is a rank
 - `replacedAt` (set when the submission moves to history)
 - `geometry` (LineString): the computed street path, ordered from origin to destination
 - `dots` (MultiPoint, in order, may be empty): the dots between the first and the last, as tapped. Kept so the path can be recomputed if the road data changes [S]
-- `nickname` (optional, short free text, e.g. "via Main Reef Rd")
+- `nickname` (optional, short free text of at most 60 characters [S], e.g. "via Main Reef Rd")
 - `operatingStart`, `operatingEnd` (optional local times, SAST)
-- `operatingNote` (optional free text, e.g. "weekdays only")
+- `operatingNote` (optional free text of at most 200 characters [S], e.g. "weekdays only")
+- Free-text fields are trimmed, with inner whitespace collapsed and no control characters [S].
 - `fareCents` (optional integer, ZAR), `fareReportedAt`
 - `createdAt`, `deletedAt`
 
@@ -173,7 +174,7 @@ These must always hold. Enforce them in the database where possible, and in the 
 - The first and last dots are drawn as **A** (origin) and **B** (destination). **Tapping a roadside end** offers to relabel it or delete it.
 - **Undo** reverts the last dot change (add, insert, move, delete or relabel). **Clear** removes the dots, their labels and the computed route.
 - Dots are numbered on the map, in route order, so messages can name a leg ("dots 13 → 14").
-- Dots can be placed anywhere; the server snaps them to the street (§7.3). At most **300 dots** per route [S].
+- Dots can be placed anywhere; the server snaps them to the street (§7.3). At most **300 dots** per route, the first and last included [S].
 - Typical use (M0): a dot every 250–500 m, stretching to 1.5–2.5 km on long straight roads.
 
 ### 7.3 Path computation (server, PostGIS + pgRouting)
@@ -260,7 +261,7 @@ A rank is a contribution of its own: a user can add one without drawing a route.
 
 - **Neobrutalism:** thick black borders, hard offset shadows, flat fills, bold type, chunky controls with large tap targets.
 - **Brand palette (chrome):** at most 4 colours from the South African flag [S: black, white, green #007A4D, gold #FFB612].
-- **Map data colours sit outside the brand palette [S]:** one route colour (flag blue #002395), with status shown by line style: confirmed = solid and thick, contested = dashed, new = thin and translucent. The selected route is drawn in gold, on top.
+- **Map data colours sit outside the brand palette [S]:** one route colour (flag blue #002395), with status shown by line style: confirmed = solid and thick, contested = dashed, new = thin and translucent. The selected route is drawn in gold, on top. While drawing, a detour leg is orange (#F28C28) and a no-path leg is a dashed red (#D62828) straight line.
 - Styling uses Tailwind CSS utilities; the brand palette is defined once as Tailwind theme tokens.
 - UI visuals are generated with AI tooling. This spec controls behaviour and layout rules, not pixel-level design.
 
@@ -311,7 +312,7 @@ Work through these in order. The order was changed on 2026-12-11 so routes can b
 - [x] M2 — Public map (2026-12-10)
 - [x] M3 — Accounts (2026-12-11)
 - [x] M4 — Ranks (2026-12-11)
-- [ ] M5 — Drawing + submission
+- [x] M5 — Drawing + submission (2026-12-11)
 - [ ] M6 — Detail drawer + search/filter
 - [ ] M7 — Voting, status and route updates
 - [ ] M8 — Moderation
@@ -345,6 +346,7 @@ The Create rank tool (§7.5) and its proximity prompt (rule 4), and renaming and
 **M5 — Drawing + submission**
 The full flow from §7, using the values validated in M0, including incremental leg updates (§7.3.7), and the endpoint labels (a migration).
 *Done when:* a logged-in user can add, insert, move and delete dots, start or end a route at a rank by tapping its marker or at the roadside, relabel a roadside end, see each leg, confirm, fill in details and save a new route; a no-path leg blocks confirm and a detour leg shows its warning; rules 1 and 9–14 are enforced on the server; Playwright covers the happy path and the no-path path.
+*Outcome (2026-12-11):* met. The toolbar has Create rank, Add dots, Undo, Clear, Cancel and Confirm. Taps go to a dot (delete it; an end opens its dialog to relabel or delete), a rank marker (a dot at the rank), a leg (insert a dot) or the map (add a dot), and dots can be dragged. Each end defaults to "{nearest named street} roadside pickup/drop-off". `POST /api/legs` returns the legs of the runs the client is missing: the client caches legs by their two points, so one dot change costs one run of at most three points, about 30 ms whatever the route length. If the client goes away, the query is cancelled in the database too. Queue and compute time are reported apart in a `Server-Timing` header. `POST /api/routes` recomputes the whole route and refuses no-path legs, routes over 150 km and uncovered dots. It takes rank-dot positions from the ranks themselves and enforces the limit of 10 submissions per user per day. The `endpoint_labels` migration adds the labels and CHECKs for rule 1 (ends at least 50 m apart) and the label rules. `bench:path` replays the M0 routes r1–r3: match 1.00 / 1.00 each, whole-route p95 103–160 ms. Playwright runs both flows on CI over a blank map style (no MapTiler key).
 
 **M6 — Detail drawer + search/filter**
 Drawer from §6, search from §8 (places, ranks and routes), and every filter except status, which needs the votes from M7.

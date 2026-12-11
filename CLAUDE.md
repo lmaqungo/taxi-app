@@ -23,6 +23,8 @@ pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf
 - `pnpm db:migrate`: apply migrations. New migration: `pnpm --filter @taxi/api exec prisma migrate dev --create-only --name <name>`, add any CHECKs by hand, then `prisma migrate dev`.
 - `pnpm db:seed`: load the seed data (`apps/api/prisma/seed/routes.json`: the M0 routes r1–r3 and their ranks) and a local dev account (`DEV_ACCOUNT` in `apps/api/src/seed.ts`). Idempotent.
 - `pnpm --filter @taxi/api bench:viewport`: viewport fetch latency with 100 synthetic routes (not on CI).
+- `pnpm --filter @taxi/api bench:path`: path computation over the M0 routes r1–r3, match and p95 (needs the Gauteng import; not on CI).
+- `pnpm e2e`: Playwright drawing flow. Reuses running `pnpm dev` servers (or starts them), stubs MapTiler with a blank style, and uses the installed Chrome locally. Needs roads imported. It signs up one `@e2e.invalid` user per run and deletes it afterwards.
 - The web app needs `VITE_MAPTILER_KEY` in `apps/web/.env.local` (git-ignored; see `apps/web/.env.example`).
 - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` live in the root `.env`; `scripts/ensure-env.mjs` (run by `pnpm dev`) adds missing keys and generates the secret.
 - TypeScript stays on ~6.0 until typescript-eslint supports TS 7.
