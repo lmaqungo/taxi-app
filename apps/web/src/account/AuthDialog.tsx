@@ -1,16 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { SignInSchema, SignUpSchema, DISPLAY_NAME_MAX, PASSWORD_MIN } from '@taxi/shared';
+import { ALERT, FIELD, LINK, PRIMARY } from '../ui/classes.ts';
+import { Dialog } from '../ui/Dialog.tsx';
 import { authClient } from './authClient.ts';
 import { authErrorMessage } from './errors.ts';
 
 export type AuthMode = 'logIn' | 'signUp';
-
-const FIELD =
-  'w-full border-2 border-flag-black bg-flag-white px-3 py-2 text-base text-flag-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag-green';
-const PRIMARY =
-  'w-full border-2 border-flag-black bg-flag-green px-4 py-3 font-bold text-flag-white shadow-[4px_4px_0_0_var(--color-flag-black)] active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag-black';
-const LINK =
-  'font-bold text-flag-black underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag-green';
 
 interface Props {
   mode: AuthMode;
@@ -19,20 +14,13 @@ interface Props {
 }
 
 /**
- * Log in / sign up (spec §9), in a native modal <dialog>: focus is trapped, Escape closes it.
+ * Log in / sign up (spec §9), in a modal dialog.
  * Inputs are checked with the shared zod schemas first; the api has the final say.
  */
 export function AuthDialog({ mode, onModeChange, onClose }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // pointer-events-auto: the dialog renders inside the map overlay, which lets clicks through.
   const ids = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,27 +47,8 @@ export function AuthDialog({ mode, onModeChange, onClose }: Props) {
 
   const title = mode === 'signUp' ? 'Create an account' : 'Log in';
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={`${ids}-title`}
-      onClose={onClose}
-      className="pointer-events-auto m-auto w-[min(26rem,calc(100vw-1.5rem))] border-[3px] border-flag-black bg-flag-white p-0 text-flag-black shadow-[8px_8px_0_0_var(--color-flag-black)] backdrop:bg-flag-black/50"
-    >
-      <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4 p-5">
-        <div className="flex items-start justify-between gap-4">
-          <h2 id={`${ids}-title`} className="text-2xl font-black">
-            {title}
-          </h2>
-          <button
-            type="button"
-            onClick={() => ref.current?.close()}
-            aria-label="Close"
-            className="grid size-10 shrink-0 place-items-center border-2 border-flag-black text-xl font-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag-green"
-          >
-            ×
-          </button>
-        </div>
-
+    <Dialog title={title} onClose={onClose}>
+      <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         {mode === 'signUp' && (
           <div className="flex flex-col gap-1">
             <label htmlFor={`${ids}-name`} className="font-bold">
@@ -128,7 +97,7 @@ export function AuthDialog({ mode, onModeChange, onClose }: Props) {
           )}
         </div>
 
-        <p role="alert" className={error ? 'border-2 border-flag-black bg-flag-gold px-3 py-2 font-bold' : 'sr-only'}>
+        <p role="alert" className={error ? ALERT : 'sr-only'}>
           {error}
         </p>
 
@@ -146,6 +115,6 @@ export function AuthDialog({ mode, onModeChange, onClose }: Props) {
           </button>
         </p>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

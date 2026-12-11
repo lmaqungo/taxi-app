@@ -1,9 +1,7 @@
 import { useState } from 'react';
+import { BUTTON } from '../ui/classes.ts';
 import { authClient } from './authClient.ts';
 import { AuthDialog, type AuthMode } from './AuthDialog.tsx';
-
-const BUTTON =
-  'pointer-events-auto border-2 border-flag-black bg-flag-white px-4 py-2 font-bold text-flag-black shadow-[3px_3px_0_0_var(--color-flag-black)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag-green';
 
 /**
  * The account corner of the map: "Log in" when signed out; the display name and

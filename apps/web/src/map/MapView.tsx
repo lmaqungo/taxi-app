@@ -6,6 +6,9 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { useEffect, useRef, useState } from 'react';
 import { ROUTES_MIN_ZOOM, type Bbox, type LngLat } from '@taxi/shared';
 import { AccountButton } from '../account/AccountButton.tsx';
+import { Drawing } from '../drawing/Drawing.tsx';
+import { RankDialog } from '../ranks/RankDialog.tsx';
+import { useRankTaps } from '../ranks/useRankTaps.ts';
 import { RANKS_SOURCE, ROUTES_SOURCE, addMapLayers } from './layers.ts';
 import { useMiddleDragPan } from './useMiddleDragPan.ts';
 import { useViewportData } from './useViewportData.ts';
@@ -34,12 +37,15 @@ function setData(map: MlMap | null, source: string, data: GeoJSON | undefined) {
   if (map && data) void map.getSource<GeoJSONSource>(source)?.setData(data);
 }
 
-/** The public map (spec §6): every Route's current submission, and rank markers. */
+/** The public map (spec §6): every Route's current submission, rank markers, and the drawing toolbar (§7). */
 export function MapView({ apiKey }: { apiKey: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MlMap | null>(null); // set once the style has loaded
   const [view, setView] = useState<View>({ zoom: START.zoom, box: null });
   const { routes, ranks, error } = useViewportData(view.box, view.zoom);
+  // A drawing tool takes map taps; with none active, a tap on a rank opens its dialog (§7.6).
+  const [toolActive, setToolActive] = useState(false);
+  const [openRankId, setOpenRankId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -78,10 +84,11 @@ export function MapView({ apiKey }: { apiKey: string }) {
   useEffect(() => setData(map, ROUTES_SOURCE, routes), [map, routes]);
   useEffect(() => setData(map, RANKS_SOURCE, ranks), [map, ranks]);
   useMiddleDragPan(map);
+  useRankTaps(map, !toolActive, setOpenRankId);
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
-      <div ref={containerRef} className="absolute inset-0 [&.panning_canvas]:cursor-grabbing" />
+      <div ref={containerRef} className="absolute inset-0 [&.rank-hover_canvas]:cursor-pointer [&.placing_canvas]:cursor-crosshair [&.panning_canvas]:cursor-grabbing" />
       {/* On phones the notices sit below the account corner so they never overlap it. */}
       <div className="pointer-events-none absolute inset-x-0 top-16 flex flex-col items-center gap-2 px-3 sm:top-3">
         {view.zoom < ROUTES_MIN_ZOOM && (
@@ -98,6 +105,8 @@ export function MapView({ apiKey }: { apiKey: string }) {
       <div className="pointer-events-none absolute top-3 right-3">
         <AccountButton />
       </div>
+      <Drawing map={map} zoom={view.zoom} onToolActive={setToolActive} />
+      {openRankId && <RankDialog key={openRankId} rankId={openRankId} onClose={() => setOpenRankId(null)} />}
     </div>
   );
 }

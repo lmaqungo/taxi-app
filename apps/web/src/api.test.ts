@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bbox } from '@taxi/shared';
-import { fetchRanks, fetchRoutes } from './api.ts';
+import { createRank, deleteRank, fetchNearbyRanks, fetchRank, fetchRanks, fetchRoutes, renameRank } from './api.ts';
 
 const BBOX: Bbox = [27.9, -26.1, 28.05, -25.95];
 const ID = '5eed0002-0000-4000-8000-000000000001';
@@ -62,5 +62,93 @@ describe('fetchRanks', () => {
 
   it('fails on a response that does not match the schema', async () => {
     await expect(fetchRanks(BBOX, stubFetch(200, routes))).rejects.toThrow();
+  });
+});
+
+const nearbyRank = { rankId: ID, name: 'Fourways Mall', location: [28.006, -26.018], distanceM: 42.5 };
+
+describe('fetchNearbyRanks', () => {
+  it('asks for "lng,lat" and returns the ranks', async () => {
+    const seen: string[] = [];
+    await expect(fetchNearbyRanks([28.0062, -26.0176], stubFetch(200, { ranks: [nearbyRank] }, seen))).resolves.toEqual([
+      nearbyRank,
+    ]);
+    expect(seen).toEqual(['/api/ranks/nearby?at=28.0062,-26.0176']);
+  });
+});
+
+describe('createRank', () => {
+  const body = { name: 'Fourways Mall', location: [28.006, -26.018] as [number, number] };
+
+  it('posts JSON and returns the created rank', async () => {
+    let sent: RequestInit | undefined;
+    const rank = { rankId: ID, name: 'Fourways Mall', location: [28.006, -26.018] };
+    const fetchImpl: typeof fetch = (_input, init) => {
+      sent = init;
+      return Promise.resolve(new Response(JSON.stringify(rank), { status: 201 }));
+    };
+    await expect(createRank(body, fetchImpl)).resolves.toEqual({ kind: 'created', rank });
+    expect(sent?.method).toBe('POST');
+    expect(JSON.parse(sent?.body as string)).toEqual(body);
+  });
+
+  it('returns the nearby ranks on a rule 4 conflict', async () => {
+    const res = { error: 'rank nearby', details: { ranks: [nearbyRank] } };
+    await expect(createRank(body, stubFetch(409, res))).resolves.toEqual({ kind: 'nearby', ranks: [nearbyRank] });
+  });
+
+  it.each([
+    [422, "This area isn't covered yet."],
+    [429, 'You can add up to 20 ranks a day. Try again tomorrow.'],
+  ])('passes on the server message for HTTP %i', async (status, error) => {
+    await expect(createRank(body, stubFetch(status, { error }))).resolves.toEqual({ kind: 'refused', message: error });
+  });
+
+  it('asks to log in again on 401', async () => {
+    await expect(createRank(body, stubFetch(401, { error: 'sign in required' }))).resolves.toMatchObject({ kind: 'refused' });
+  });
+
+  it('throws on an unexpected status', async () => {
+    await expect(createRank(body, stubFetch(500, { error: 'internal error' }))).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('fetchRank', () => {
+  it('returns the rank, or null when it is gone', async () => {
+    const rank = { rankId: ID, name: 'Fourways Mall', location: [28.006, -26.018], routeCount: 2 };
+    const seen: string[] = [];
+    await expect(fetchRank(ID, stubFetch(200, rank, seen))).resolves.toEqual(rank);
+    expect(seen).toEqual([`/api/ranks/${ID}`]);
+    await expect(fetchRank(ID, stubFetch(404, { error: 'rank not found' }))).resolves.toBeNull();
+  });
+});
+
+describe('renameRank and deleteRank', () => {
+  it('send PATCH with the name, and DELETE', async () => {
+    const sent: { url: string; method?: string; body?: unknown }[] = [];
+    const fetchImpl: typeof fetch = (input, init) => {
+      sent.push({ url: input as string, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : undefined });
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+    await expect(renameRank(ID, 'Bree Rank', fetchImpl)).resolves.toEqual({ kind: 'done' });
+    await expect(deleteRank(ID, fetchImpl)).resolves.toEqual({ kind: 'done' });
+    expect(sent).toEqual([
+      { url: `/api/ranks/${ID}`, method: 'PATCH', body: { name: 'Bree Rank' } },
+      { url: `/api/ranks/${ID}`, method: 'DELETE', body: undefined },
+    ]);
+  });
+
+  it.each([
+    [409, "Used by 2 routes, so it can't be deleted."],
+    [429, 'You can rename or delete up to 5 ranks a day. Try again tomorrow.'],
+  ])('pass on the server message for HTTP %i', async (status, error) => {
+    await expect(deleteRank(ID, stubFetch(status, { error }))).resolves.toEqual({ kind: 'refused', message: error });
+  });
+
+  it('say so when the rank is gone', async () => {
+    await expect(renameRank(ID, 'Bree Rank', stubFetch(404, { error: 'rank not found' }))).resolves.toEqual({
+      kind: 'refused',
+      message: 'This rank is no longer on the map.',
+    });
   });
 });

@@ -7,6 +7,8 @@ import { COLORS } from '../theme.ts';
 
 export const ROUTES_SOURCE = 'routes';
 export const RANKS_SOURCE = 'ranks';
+/** An invisible circle around each rank marker: a tap target larger than the marker (§7.6). */
+export const RANKS_HIT_LAYER = 'ranks-hit';
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -67,6 +69,14 @@ export function addMapLayers(map: MlMap): void {
       'circle-stroke-color': COLORS.flagBlack,
       'circle-stroke-width': 2.5,
     },
+  });
+  map.addLayer({
+    id: RANKS_HIT_LAYER,
+    type: 'circle',
+    source: RANKS_SOURCE,
+    minzoom: RANKS_MIN_ZOOM,
+    // About 44 px across: a comfortable tap target. Transparent but still hit-tested.
+    paint: { 'circle-radius': 22, 'circle-opacity': 0 },
   });
   map.addLayer({
     id: 'ranks-label',
