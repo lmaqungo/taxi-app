@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BboxSchema, MAX_BBOX_SPAN_DEG, type Bbox } from '@taxi/shared';
-import { FETCH_GRID_DEG, contains, fetchBbox, needsFetch } from './viewport.ts';
+import { BboxSchema, COVERAGE_BBOX, MAX_BBOX_SPAN_DEG, type Bbox } from '@taxi/shared';
+import { FETCH_GRID_DEG, contains, coverageMaxBounds, fetchBbox, needsFetch } from './viewport.ts';
 
 const onGrid = (x: number) => Math.abs(x / FETCH_GRID_DEG - Math.round(x / FETCH_GRID_DEG)) < 1e-9;
 
@@ -49,5 +49,13 @@ describe('needsFetch', () => {
   it('fetches when the view leaves the box, by panning or zooming out', () => {
     expect(needsFetch([28.0, -26.05, 28.1, -26], last)).toBe(true);
     expect(needsFetch([27.8, -26.2, 28.1, -25.9], last)).toBe(true);
+  });
+});
+
+describe('coverageMaxBounds', () => {
+  it('is the covered region grown by the margin', () => {
+    const [[w, s], [e, n]] = coverageMaxBounds();
+    expect([w, s, e, n]).toEqual([27, -27.07, 29.25, -24.96]);
+    expect(contains([w, s, e, n], COVERAGE_BBOX)).toBe(true);
   });
 });

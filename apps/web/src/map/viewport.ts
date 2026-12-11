@@ -1,5 +1,5 @@
 // Which box to fetch routes and ranks for (spec §6: bounding-box query). Pure, so it is unit-tested.
-import { MAX_BBOX_SPAN_DEG, type Bbox } from '@taxi/shared';
+import { COVERAGE_BBOX, COVERAGE_MARGIN_DEG, MAX_BBOX_SPAN_DEG, type Bbox, type LngLat } from '@taxi/shared';
 
 /** Padding added on each side of the viewport, as a share of its width/height. */
 export const FETCH_PAD = 0.5;
@@ -38,6 +38,16 @@ export function fetchBbox(view: Bbox): Bbox {
 /** True when `inner` lies entirely inside `outer`. */
 export function contains(outer: Bbox, inner: Bbox): boolean {
   return outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
+}
+
+/** The map's `maxBounds`: the covered region plus a margin (spec §6), as [south-west, north-east]. */
+export function coverageMaxBounds(): [LngLat, LngLat] {
+  const [w, s, e, n] = COVERAGE_BBOX;
+  const m = COVERAGE_MARGIN_DEG;
+  return [
+    [round(w - m), round(s - m)],
+    [round(e + m), round(n + m)],
+  ];
 }
 
 /** A new fetch is needed only when the viewport leaves the last fetched box. */

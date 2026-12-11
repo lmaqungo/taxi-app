@@ -13,6 +13,8 @@ This app crowdsources a map of taxi routes across the country. People who know a
 
 **Success for v1:** a person new to an area can open the map, search the area, and see which routes run there: origin, destination, the streets taken, operating hours and fare, with a clear signal of how much the community trusts each one.
 
+**Coverage:** v1 covers **Gauteng** [S]. Other provinces follow as their roads are imported; the code has no region-specific logic.
+
 **Inspiration:** hoodmaps.com (drawing on a map). Uber (route highlighting style).
 
 ---
@@ -38,6 +40,7 @@ Users are pseudonymous. Display names are public, emails never are.
 - Voting on submissions, and route status derived from votes
 - Reporting and admin soft-delete
 - Mobile and desktop support
+- Coverage: Gauteng only (§10)
 
 ### Out of scope for v1
 - Social login (enabled later in Better Auth through configuration, with no migration)
@@ -135,6 +138,7 @@ These must always hold. Enforce them in the database where possible, and in the 
   - While a review round is open, the drawer shows when it closes and lets the user **toggle between the current submission and each pending update**. The selected one is previewed on the map, with its own vote buttons.
   - The **version history** lists former current versions (date and author), each of which can be previewed on the map.
 - Rank markers appear from zoom 13 [S]. Tapping a rank lists the routes whose current submission starts or ends there.
+- The map can't be panned beyond the covered region (MapLibre `maxBounds`: the coverage bbox (§10) plus a **0.1°** margin [S]).
 
 ---
 
@@ -171,6 +175,7 @@ These must always hold. Enforce them in the database where possible, and in the 
 5. **Routable roads:** car-accessible OSM highway types, including `service`. Exclude footways, paths, cycleways and steps.
 6. **Bounds:** reject a route longer than **150 km** [S]. Target **p95 < 1 s** for a route of 30 km or less.
 7. **Incremental updates [S]:** while the user edits, only the legs next to a changed dot are recomputed, so each change costs about the same however long the route is. The save request always recomputes the whole route.
+8. **Coverage:** the server rejects any origin, dot, destination or rank outside the covered region (§10) with "This area isn't covered yet."
 
 These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `spike/m0/FINDINGS.md`): all 3 were correct as first entered, with server p95 140–286 ms for 4–12 km.
 
@@ -224,7 +229,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
   - In draw mode on desktop, **a click adds a dot**, dragging with the left or **middle** button pans, and the scroll wheel zooms. Dragging a dot moves it.
 - **Performance:** path computation p95 < 1 s (§7.3). Viewport route fetch p95 < 500 ms [S].
 - **Accessibility:** all non-drawing UI works with a keyboard, has visible focus states, and meets WCAG AA contrast. Route status is shown by line style as well as colour.
-- **Data:** a South Africa OSM extract from Geofabrik, refreshed manually in v1. Stored submission geometry doesn't depend on the road table, so re-importing the roads doesn't break existing routes.
+- **Data:** a South Africa OSM extract from Geofabrik, clipped to the covered region (Gauteng, bbox `27.10,-26.97,29.15,-25.06`) [S], and refreshed manually in v1. To cover more, import a larger region and widen the coverage bbox; the database and app don't change otherwise. Stored submission geometry doesn't depend on the road table, so re-importing the roads doesn't break existing routes.
 
 ---
 
@@ -259,6 +264,7 @@ These values were **validated in the M0 spike** on 3 real routes (2026-12-09, `s
 - **Look-alike routes:** Routes aren't unique by endpoints (rule 3), so near-identical routes can pile up. By design, users resolve this through voting, route updates and reports. Watch it in real use; a "similar route nearby" prompt could be added later.
 - **Bad route updates:** an update could try to replace a good route with a worse one. Mitigation: it only wins by vote at the end of a round (rule 7), and the version history keeps every former version. Because each round starts from zero, a quiet round with a few votes could replace a well-established route; watch this, and consider a minimum number of round votes for a change [S].
 - **Route territory is contested in the taxi industry, sometimes violently.** A public map of routes is not neutral. For v1: keep users pseudonymous, store no association or operator fields, and have a documented takedown process before launch.
+- **Coverage edge:** the coverage bbox is a rectangle around Gauteng, so it also takes in nearby towns such as Rustenburg and Sasolburg. Routes that leave it (for example to eMalahleni, Bela-Bela or Klerksdorp) can't be entered until coverage grows.
 
 ---
 

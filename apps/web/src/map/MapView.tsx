@@ -8,7 +8,7 @@ import { ROUTES_MIN_ZOOM, type Bbox, type LngLat } from '@taxi/shared';
 import { RANKS_SOURCE, ROUTES_SOURCE, addMapLayers } from './layers.ts';
 import { useMiddleDragPan } from './useMiddleDragPan.ts';
 import { useViewportData } from './useViewportData.ts';
-import { fetchBbox, needsFetch } from './viewport.ts';
+import { coverageMaxBounds, fetchBbox, needsFetch } from './viewport.ts';
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -47,6 +47,7 @@ export function MapView({ apiKey }: { apiKey: string }) {
       style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(apiKey)}`,
       center: START.center,
       zoom: START.zoom,
+      maxBounds: coverageMaxBounds(), // v1 covers Gauteng only (spec §1, §6)
       attributionControl: { compact: false }, // the OSM attribution stays visible (ODbL)
       // A flat, north-up map: drawing (M6) needs it, and it skips 3D work while panning.
       maxPitch: 0,
