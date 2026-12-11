@@ -18,7 +18,7 @@ You need Node 24, pnpm and Docker Desktop. On Windows, run the commands from Pow
    ```
 2. Download the South Africa extract into `data/` (git-ignored, about 400 MB):
    https://download.geofabrik.de/africa/south-africa-latest.osm.pbf
-3. Import the road network. By default this is the City of Johannesburg; it takes about 5 minutes and stops if free disk drops below 2 GB:
+3. Import the road network. By default this is Gauteng (about 920k road edges); it takes about 6 minutes plus a one-off 3–4 minutes to filter the national extract to roads, and stops if free disk drops below 2 GB. The importer peaks at about 3.5 GB of memory, so on Windows raise the WSL cap for the import (`memory=6GB` in `%USERPROFILE%\.wslconfig`, then `wsl --shutdown` and restart Docker Desktop) and set it back afterwards:
    ```powershell
    pnpm roads:import
    ```

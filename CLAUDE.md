@@ -18,7 +18,7 @@ pnpm monorepo · `apps/web` (React, TS, Vite, Tailwind CSS, MapLibre GL JS, Turf
 ## Commands
 - `pnpm install`
 - `pnpm dev`: start the database (port 5434), apply migrations, seed, run api (3000) and web (5173)
-- `pnpm roads:import`: import OSM roads into the `roads` schema (`BBOX`, `PBF`, `RECLIP` settings; Johannesburg by default)
+- `pnpm roads:import`: import OSM roads into the `roads` schema (`BBOX`, `PBF`, `RECLIP` settings; Gauteng by default). Needs the WSL memory cap raised to 6 GB while it runs
 - `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`. The api tests need the database up, migrated and imported.
 - `pnpm db:migrate`: apply migrations. New migration: `pnpm --filter @taxi/api exec prisma migrate dev --create-only --name <name>`, add any CHECKs by hand, then `prisma migrate dev`.
 - `pnpm db:seed`: load the seed data (`apps/api/prisma/seed/routes.json`: the M0 routes r1–r3 and their ranks). Idempotent.
